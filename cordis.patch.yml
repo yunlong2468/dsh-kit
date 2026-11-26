@@ -158,10 +158,7 @@
 
 - insert:
     - id: message-edit
-      # Root row, not a subpath: the client-modules scan resolves a package's
-      # `dsh.client` from the row's package root, so the row that carries the
-      # browser half has to name the package itself.
-      name: '@local/dsh-kit'
+      name: '@local/dsh-kit/message-edit'
     - id: prompt-editor
       name: '@local/dsh-kit/prompt-editor'
     - id: workspace-archive

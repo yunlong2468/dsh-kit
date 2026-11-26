@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Message editing",
+    "description": "Rewrite a sent user message and regenerate the answer, keeping older versions behind a pager."
+  }
+}

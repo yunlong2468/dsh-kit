@@ -35,7 +35,15 @@
     "./workspace-archive": {
       "default": "./lib/workspace-archive/index.js"
     },
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./message-edit/locale/*.json": "./message-edit/locale/*.json",
+    "./message-edit/icon": "./message-edit/icon.svg",
+    "./prompt-editor/locale/*.json": "./prompt-editor/locale/*.json",
+    "./prompt-editor/icon": "./prompt-editor/icon.svg",
+    "./workspace-archive/locale/*.json": "./workspace-archive/locale/*.json",
+    "./workspace-archive/icon": "./workspace-archive/icon.svg",
+    "./refusal-reverse/locale/*.json": "./refusal-reverse/locale/*.json",
+    "./refusal-reverse/icon": "./refusal-reverse/icon.svg"
   },
   "files": [
     "lib",

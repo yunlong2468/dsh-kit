@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Prompt editing",
+    "description": "Edit this mode’s system prompt from settings; changes apply from the next model request."
+  }
+}
