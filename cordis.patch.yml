@@ -172,3 +172,6 @@
         presets:
           - strict
         maxAttempts: 3
+        retryModel:
+          provider: deepseek-account
+          model: deepseek-v4-pro
