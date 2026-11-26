@@ -1,0 +1,68 @@
+{
+  "name": "@local/dsh-kit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "严格指令模式套件：消息编辑、提示词编辑、拒绝反转，以及严格指令 / 无限制两个模式",
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./lib/message-edit/index.js"
+    },
+    "./client": {
+      "default": "./lib/message-edit/client.js"
+    },
+    "./surface-fold": {
+      "default": "./lib/message-edit/surface-fold.js"
+    },
+    "./message-edit": {
+      "default": "./lib/message-edit/index.js"
+    },
+    "./prompt-editor": {
+      "default": "./lib/prompt-editor/index.js"
+    },
+    "./refusal-reverse": {
+      "default": "./lib/refusal-reverse/index.js"
+    },
+    "./preset-strict/persona": {
+      "default": "./lib/preset-strict/persona.js"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json",
+    "./refusal-reverse/override": {
+      "default": "./lib/refusal-reverse/override.js"
+    }
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs"
+  ],
+  "scripts": {
+    "test": "node test/run.mjs"
+  },
+  "license": "MIT",
+  "engines": {
+    "dsh": "^0.2.3-alpha.2"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.2.0-alpha.1",
+    "@deepseek-ai/dsh-llm": "^0.2.3-alpha.2",
+    "@deepseek-ai/dsh-session": "^0.2.3-alpha.2",
+    "@deepseek-ai/dsh-tools": "^0.2.3-alpha.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "main": "lib/message-edit/index.js"
+}
