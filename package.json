@@ -31,6 +31,9 @@
     "./package.json": "./package.json",
     "./refusal-reverse/override": {
       "default": "./lib/refusal-reverse/override.js"
+    },
+    "./workspace-archive": {
+      "default": "./lib/workspace-archive/index.js"
     }
   },
   "files": [

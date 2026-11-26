@@ -164,6 +164,8 @@
       name: '@local/dsh-kit'
     - id: prompt-editor
       name: '@local/dsh-kit/prompt-editor'
+    - id: workspace-archive
+      name: '@local/dsh-kit/workspace-archive'
     - id: refusal-reverse
       name: '@local/dsh-kit/refusal-reverse'
       config:
