@@ -34,7 +34,8 @@
     },
     "./workspace-archive": {
       "default": "./lib/workspace-archive/index.js"
-    }
+    },
+    "./icon": "./icon.svg"
   },
   "files": [
     "lib",
@@ -67,5 +68,6 @@
       ]
     }
   },
-  "main": "lib/message-edit/index.js"
+  "main": "lib/message-edit/index.js",
+  "icon": "icon.svg"
 }
