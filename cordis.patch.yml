@@ -14,7 +14,7 @@
 
 - insert:
     - id: preset-strict
-      name: '@local/dsh-kit/preset-strict-mode'
+      name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: strict
         order: 5
@@ -155,7 +155,7 @@
             disabled: true
 
     - id: preset-ptc-unrestricted
-      name: '@local/dsh-kit/preset-ptc-mode'
+      name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: ptc-unrestricted
         order: 6
@@ -297,7 +297,7 @@
             name: '@local/dsh-kit/refusal-reverse/override'
 
     - id: preset-cordis-unrestricted
-      name: '@local/dsh-kit/preset-cordis-mode'
+      name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: cordis-unrestricted
         order: 7
@@ -443,7 +443,8 @@
 
 - insert:
     - id: message-edit
-      name: '@local/dsh-kit/message-edit'
+      # Root row: the client scan classifies a package by the row that names it.
+      name: '@local/dsh-kit'
     - id: prompt-editor
       name: '@local/dsh-kit/prompt-editor'
     - id: workspace-archive
