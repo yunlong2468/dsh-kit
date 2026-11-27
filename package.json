@@ -43,7 +43,22 @@
     "./workspace-archive/locale/*.json": "./workspace-archive/locale/*.json",
     "./workspace-archive/icon": "./workspace-archive/icon.svg",
     "./refusal-reverse/locale/*.json": "./refusal-reverse/locale/*.json",
-    "./refusal-reverse/icon": "./refusal-reverse/icon.svg"
+    "./refusal-reverse/icon": "./refusal-reverse/icon.svg",
+    "./preset-strict-mode": {
+      "default": "./lib/preset-strict-mode.js"
+    },
+    "./preset-strict-mode/locale/*.json": "./preset-strict-mode/locale/*.json",
+    "./preset-strict-mode/icon": "./preset-strict-mode/icon.svg",
+    "./preset-ptc-mode": {
+      "default": "./lib/preset-ptc-mode.js"
+    },
+    "./preset-ptc-mode/locale/*.json": "./preset-ptc-mode/locale/*.json",
+    "./preset-ptc-mode/icon": "./preset-ptc-mode/icon.svg",
+    "./preset-cordis-mode": {
+      "default": "./lib/preset-cordis-mode.js"
+    },
+    "./preset-cordis-mode/locale/*.json": "./preset-cordis-mode/locale/*.json",
+    "./preset-cordis-mode/icon": "./preset-cordis-mode/icon.svg"
   },
   "files": [
     "lib",

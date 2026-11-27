@@ -14,7 +14,7 @@
 
 - insert:
     - id: preset-strict
-      name: '@deepseek-ai/dsh-agent-preset'
+      name: '@local/dsh-kit/preset-strict-mode'
       config:
         id: strict
         order: 5
@@ -155,7 +155,7 @@
             disabled: true
 
     - id: preset-ptc-unrestricted
-      name: '@deepseek-ai/dsh-agent-preset'
+      name: '@local/dsh-kit/preset-ptc-mode'
       config:
         id: ptc-unrestricted
         order: 6
@@ -297,7 +297,7 @@
             name: '@local/dsh-kit/refusal-reverse/override'
 
     - id: preset-cordis-unrestricted
-      name: '@deepseek-ai/dsh-agent-preset'
+      name: '@local/dsh-kit/preset-cordis-mode'
       config:
         id: cordis-unrestricted
         order: 7

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Unrestricted PTC mode",
+    "description": "PTC programmatic tool dispatch with the deployment override and refusal reversal; workflow stays off as the shipped PTC keeps it."
+  }
+}
