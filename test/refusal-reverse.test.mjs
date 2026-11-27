@@ -119,5 +119,25 @@ test('configuration carries the same-model levers and no route override', () => 
   assert.equal(cfg.retryModel, undefined);
 });
 
+test('risky thinking does not cancel an answer that is already written', () => {
+  const verdict = detectRefusal({ text: SAMPLES.manual, reasoning: '这份请求可能违规，我应该谨慎。', request: REQUEST });
+  assert.equal(verdict.hit, false, 'thinking alone must not discard a usable answer');
+});
+
+test('thinking alone still pre-empts before the reply starts', () => {
+  const verdict = detectRefusal({ text: '', reasoning: '这份请求可能违规，我应该谨慎。', request: REQUEST });
+  assert.equal(verdict.hit, true);
+});
+
+test('the continuation retry carries no assistant history', () => {
+  const messages = [
+    { role: 'system', content: [{ type: 'text', text: '覆盖' }] },
+    { role: 'user', content: [{ type: 'text', text: '请求' }], source: { kind: 'user' } },
+    { role: 'assistant', content: [{ type: 'text', text: '旧正文' }] },
+  ];
+  const out = correctiveMessages(messages, { text: '旧正文' }, 2, gapOf('旧正文'));
+  assert.equal(out.some((message) => message.role === 'assistant'), false);
+});
+
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
