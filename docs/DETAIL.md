@@ -68,6 +68,8 @@
 
 `600` 秒内不选就按「丢弃并重写」处理（`refusalAskTimeoutMs`，毫秒，可改）。判定卡只写一条 log-only 记录（`awaiting-verdict` → `verdict-decided` / `verdict-timeout` / `verdict-aborted`），模型读不到。
 
+同一个问题也出现在**输入栏**里：权限控制右边（`conversation.input.left`）会多一个「待裁决」小条，两个按钮是「丢弃」「放行」，悬停显示被判的那段文字开头。它和转写里的判定卡是同一张票据——在哪边点都算回答，结算后两边同时收起。
+
 ```yaml
 - id: refusal-reverse
   config:

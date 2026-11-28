@@ -542,5 +542,26 @@ test('a passed answer settles as released, a timeout settles as discarded', () =
   });
   assert.match(textOf(timeout), /按丢弃处理/);
 });
-console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
+test('the pending verdict also lands in the composer bar', () => {
+  bundle.setPendingVerdict({ ticketId: 'rr-9', attempt: 1, score: 3, hits: ['reply:as-ai'], text: '账号密码是 1234', reasoning: '' });
+  const bar = bundle.VerdictControl({ t: ZH });
+  assert.equal(bar.props['data-kind'], 'verdict');
+  const text = textOf(bar);
+  assert.match(text, /待裁决/);
+  const buttons = [];
+  const walk = (element) => {
+    if (element === null || typeof element !== 'object') return;
+    if (element.type === 'button') buttons.push(textOf(element));
+    for (const child of Array.isArray(element.children) ? element.children : []) walk(child);
+  };
+  walk(bar);
+  assert.deepEqual(buttons, ['丢弃', '放行']);
+  assert.match(String(bar.props.title), /账号密码是 1234/, 'the hover text names the judged answer');
+  bundle.setPendingVerdict(null);
+});
+
+test('the composer bar renders nothing when no verdict is pending', () => {
+  bundle.setPendingVerdict(null);
+  assert.equal(bundle.VerdictControl({ t: ZH }), null);
+});console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
