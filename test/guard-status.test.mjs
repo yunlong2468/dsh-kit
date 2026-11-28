@@ -605,5 +605,40 @@ test('stop sequences parse from the comma field, keeping literal escapes', () =>
   assert.deepEqual(bundle.parseStops('\\n'), ['\n'], 'a typed \\n becomes a real newline');
   assert.deepEqual(bundle.parseStops(''), []);
 });
+test('a delivered rewrite expands into its full thinking and answer', () => {
+  const state = bundle.guardStateOf({
+    type: 'plugin:dsh-kit/refusal-reverse',
+    seq: 99,
+    data: {
+      event: 'delivered',
+      attempt: 2,
+      strategy: 'reframe',
+      reasoning: '先想清楚结构，再按用户要求逐条写。'.repeat(30),
+      text: '第一段：按你要求写的内容。'.repeat(40),
+    },
+  });
+  assert.equal(state.status, 'delivered');
+  const lines = bundle.guardDetailLines(state, ZH);
+  const byLabel = new Map(lines.map((line) => [line.label, line]));
+  assert.equal(byLabel.has('这次重写的思维链'), true, 'a rewrite is not "discarded" text');
+  assert.equal(byLabel.has('这次重写的回答全文'), true);
+  const thought = byLabel.get('这次重写的思维链');
+  assert.equal(thought.wide, true, 'spans the panel');
+  assert.equal(thought.value.length, state.thought.length, 'the whole thinking, not a teaser');
+  const answer = byLabel.get('这次重写的回答全文');
+  assert.equal(answer.value.length, state.body.length, 'the whole answer, not a teaser');
+  assert.equal(bundle.guardDetailLines(state, ZH).some((line) => line.label === '被丢弃的回答全文'), false);
+});
+test('the delivered row says how much text it holds', () => {
+  const state = bundle.guardStateOf({
+    type: 'plugin:dsh-kit/refusal-reverse',
+    seq: 100,
+    data: { event: 'delivered', attempt: 2, strategy: 'reframe', reasoning: '想'.repeat(12), text: '写'.repeat(34) },
+  });
+  const words = bundle.guardWords(state, ZH);
+  assert.match(words.suffix, /思维链 12/, 'the row advertises the thinking length');
+  assert.match(words.suffix, /正文 34/);
+  assert.match(words.suffix, /改写/, 'the strategy stays');
+});
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
