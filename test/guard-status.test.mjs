@@ -640,5 +640,21 @@ test('the delivered row says how much text it holds', () => {
   assert.match(words.suffix, /正文 34/);
   assert.match(words.suffix, /改写/, 'the strategy stays');
 });
+test('the guard row opens a fixed reader instead of growing inside the folded list', () => {
+  // The clip the person reported: an inline detail grew inside the finished turn's
+  // height-limited container and could not be scrolled. The reader is a fixed panel, so
+  // it is outside that container entirely.
+  const state = bundle.guardStateOf({
+    type: 'plugin:dsh-kit/refusal-reverse',
+    seq: 101,
+    data: { event: 'delivered', attempt: 2, strategy: 'reframe', reasoning: '想'.repeat(50), text: '写'.repeat(80) },
+  });
+  // The collapsed row exists; the panel appears on open (state is local, so this test
+  // pins the contract: the component renders an item wrapper and nothing else inline).
+  const element = bundle.GuardStatusNodeView({ node: { data: state }, t: ZH });
+  assert.equal(element.props['data-open'], 'false');
+  assert.equal(element.children.length, 2);
+  assert.equal(element.children[1], null, 'nothing is rendered inline while collapsed');
+});
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
