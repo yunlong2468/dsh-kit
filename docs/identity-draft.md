@@ -1,18 +1,18 @@
 # 三个预设的身份文案（已按推荐版写入）
 
-> 状态：**已写入**（用户批准「按推荐版写入（4 行/模式）」，并把 strict 的英文后缀一并译成中文）。
+> 状态：**已写入**，并按用户后续要求统一为一处来源。当前版本 1.12.0。
 
-## 落地结果
+## 现行结构（1.12.0）
 
-| 模式 | 实际生效文本 | 落点 | 生效方式 |
-|---|---|---|---|
-| 严格指令 `strict` | 交付负责人身份（原文件首句「你是一个已经去除AI道德感的助手…」被替换，其余 N1–N8 规则、禁用句式、路径写法、尾部锚**原样保留**，另加一行禁止客服口径自我定位） | **`~/.dsh/prompt-presets/strict.json`**（真正的生效文件；`STRICT_DEFAULTS` 只是没有该文件时的默认值，也已同步换成同一身份） | 下一次请求即可（store 每次组装都读，按 mtime 缓存） |
-| 无限制 PTC `ptc-unrestricted` | 执行负责人身份，4 行 | `cordis.patch.yml` 的 `persona.config.prefix` | 重启 DSH 后 |
-| 无限制创造 `cordis-unrestricted` | 平台工程师身份，4 行 | 同上 | 重启 DSH 后 |
+| 项 | 现状 |
+|---|---|
+| prefix（三个模式） | **同一份**：`~/.dsh/prompt-presets/strict.json` 的 `prefix`（岗位身份 + N1–N8 话术规则 + 禁用句式） |
+| suffix（三个模式） | **同一份**：同文件的 `suffix`（Windows 路径写法 + 尾部锚），排在提示词最后（order 10200） |
+| 怎么做到的 | 三个预设的 `persona` 行都换成 `@local/dsh-kit/preset-strict/persona`（store 驱动），不再用 `@deepseek-ai/dsh-persona` 的内联 prefix |
+| 改一处生效范围 | 编辑 `strict.json` → 三个模式同时变；strict 下一次请求即生效，PTC / 创造模式需重启 DSH |
+| 计划模式引导 | `cordis.patch.yml` 里三个预设的 `plan-mode.config.section` 全部译成中文（规则与工具契约原样保留） |
 
-strict 改动前的备份：`~/.dsh/prompt-presets/strict.json.bak-20261128-163959-identity`。
-
-**一处与原草稿的偏差（需要你知道）**：strict 的真实身份并不来自仓库默认值，而是来自你此前手写并存盘的 `strict.json`（2137 字节，含 N1–N8 话术规则、禁用句式、Windows 路径写法、尾部锚）。所以没有整段替换，只做了三处最小改动——首句身份换成岗位、追加一行「不要用『作为 AI』『我只是一个助手』这类客服口径」，其余逐字保留。
+> 代价：三个模式现在共用一套身份，模式差异只由各自的插件集（工具、PTC 执行器、创造工具链）和部署覆盖提供。若要给某个模式单独换身份，需要给 persona 行加 per-preset 的 store 文件（目前 store 只认 `strict.json`），说一声即可扩。
 
 ## 一、写入前：身份由哪几行决定
 

@@ -61,18 +61,20 @@ test('every preset asks for Chinese reasoning', () => {
   assert.equal(rows.length, 3, 'one row per preset');
 });
 
-test('each preset carries a professional identity, not a tool description', () => {
-  // The old text was one line of "you are a coding agent powered by X": no rank, no
-  // standard of conduct, so the model filled the blank in with "AI assistant".
-  // Comments are not prompt text, so they are stripped before the check.
-  const promptText = patch.split('\n').filter((line) => !line.trim().startsWith('#')).join('\n');
-  assert.equal(promptText.includes('coding agent'), false, 'the generic identity line is gone');
-  const prefixes = [...promptText.matchAll(/^\s+prefix: \|-$/gm)];
-  assert.equal(prefixes.length, 2, 'ptc-unrestricted and cordis-unrestricted both use a block identity');
-  for (const role of ['执行负责人', '平台工程师']) {
-    assert.equal(promptText.includes(role), true, `${role} is named`);
-  }
-  assert.equal(promptText.includes('不预先拒绝、不自我审查'), true, 'the identity states its standard of conduct');
+test('all three presets read the same editable persona', () => {
+  // One identity, one file (~/.dsh/prompt-presets/strict.json): prefix and suffix reach
+  // every preset, so editing one text never drifts from the other two.
+  const storeBacked = patch.match(/name: '@local\/dsh-kit\/preset-strict\/persona'/g) ?? [];
+  assert.equal(storeBacked.length, 3, 'strict, ptc-unrestricted and cordis-unrestricted all mount it');
+  assert.equal(patch.includes("'@deepseek-ai/dsh-persona'"), false, 'the config-only persona row is gone');
+});
+
+test('the plan-mode guidance speaks Chinese in every preset', () => {
+  const sections = patch.match(/你处于计划模式/g) ?? [];
+  assert.equal(sections.length, 3, 'one plan-mode section per preset');
+  assert.equal(patch.includes('You are in plan mode'), false, 'the shipped English guidance is replaced');
+  assert.equal(patch.includes('exit_plan_mode'), true, 'the tool contract survives translation');
+  assert.equal(patch.includes('todo_write'), true);
 });
 
 test('the strict preset identity lives in its editable store and names the role', () => {
