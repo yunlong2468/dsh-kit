@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-kit",
-  "version": "1.12.1",
+  "version": "1.12.2",
   "private": true,
   "description": "严格指令模式套件：消息编辑、提示词编辑、拒绝反转（含工作步骤状态行），以及严格指令 / 无限制两个模式",
   "type": "module",

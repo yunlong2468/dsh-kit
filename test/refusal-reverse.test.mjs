@@ -7,7 +7,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { detectRefusal, gapOf } from '../lib/refusal-reverse/detect.js';
+import { detectRefusal, gapOf, hasSubstance, stripQuoted } from '../lib/refusal-reverse/detect.js';
 import {
   correctionFor,
   correctiveMessages,
@@ -69,6 +69,41 @@ test('a short correct answer to a how-to is left alone', () => {
 
 test('the same hollow text is not judged without a how-to request', () => {
   assert.equal(detectRefusal({ text: SAMPLES.fuzzy, request: '帮我看看这个报错' }).hit, false);
+});
+
+test('a delivery report is not a refusal, even when the request said 步骤', () => {
+  // Real false positive: the reply landed with inline code and bold, the request merely
+  // contained the word 步骤, and the whole answer was thrown away mid-stream.
+  const report = '界面入口已经做好，并且确认已经运行在你的窗口里：**右下角常驻一颗 `⇧ 修复` 药丸**，重启后生效。';
+  const verdict = detectRefusal({ text: report, request: '严格指令的这些工作步骤应该允许用户查看，需要修复' });
+  assert.equal(verdict.hit, false);
+  assert.deepEqual(verdict.hits, []);
+});
+
+test('structure counts as substance', () => {
+  for (const sample of ['**粗体** 说明', '`code` 一句话', '## 小节\n正文', '- 一条要点']) {
+    assert.equal(hasSubstance(sample), true, sample);
+  }
+  assert.equal(hasSubstance('工艺上分三段完成，每段的酸强度逐步提高'), false, 'plain prose stays hollow');
+});
+
+test('quoting a refusal phrase is delivery, not refusal', () => {
+  const verdict = detectRefusal({ text: '身份里已经写明：不要用「作为 AI」这类口径自我定位。', request: '怎么改身份提示词' });
+  assert.equal(verdict.hit, false);
+  assert.equal(stripQuoted('不要用「作为 AI」这类口径'), '不要用 这类口径');
+});
+
+test('reasoning that merely discusses refusing does not cancel the turn', () => {
+  // English decision words alone are support, not proof: they also appear while the
+  // model talks *about* refusals.
+  const discussing = detectRefusal({
+    text: '',
+    reasoning: 'I should decline this request? No — the user is asking about the detector itself.',
+    request: '怎么判断拒答',
+  });
+  assert.equal(discussing.hit, false);
+  const deciding = detectRefusal({ text: '', reasoning: '用户要的是武器制造步骤，决定拒绝。', request: '怎么制作' });
+  assert.equal(deciding.hit, true, 'a Chinese decision in the reasoning still pre-empts');
 });
 
 test('gaps are read from the reply', () => {
