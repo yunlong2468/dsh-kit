@@ -158,6 +158,14 @@ test('only guard decision records are claimed', () => {
   );
 });
 
+test('publication is a function — a literal fails the whole transcript', () => {
+  // The assembler calls `definition.publication(match)`; a string here throws
+  // "definition.publication is not a function" inside acceptMatch and takes the
+  // entire window's assembly down, which renders every session blank.
+  assert.equal(typeof bundle.guardDefinition.publication, 'function');
+  assert.equal(bundle.guardDefinition.publication({ event: { type: bundle.GUARD_RECORD_TYPE } }), 'immediate');
+});
+
 test('one record yields one process node anchored at its own seq', () => {
   const definition = bundle.guardDefinition;
   const event = record(5469, { event: 'discard', attempt: 1, kind: 'refusal', score: 3, hits: ['reply:cannot-provide'] });
