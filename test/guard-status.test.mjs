@@ -40,7 +40,9 @@ const React = {
   Fragment: 'Fragment',
   memo: (component) => component,
   useRef: (value) => ({ current: value }),
-  useState: (value) => [value, () => {}],
+  // Lazy initial state is part of the real API: a chip reads its cached thumbnail
+  // URL through a `useState(() => …)` initializer.
+  useState: (value) => [typeof value === 'function' ? value() : value, () => {}],
   useEffect: () => {},
   useMemo: (factory) => factory(),
   useCallback: (factory) => factory,
@@ -344,6 +346,36 @@ test('a settled ticket renders one line instead of a form', () => {
   assert.match(textOf(timedOut), /已超时/);
   const aborted = bundle.RefusalInputNodeView({ node: { data: { phase: 'aborted' } }, t: ZH });
   assert.match(textOf(aborted), /已中止/);
+});
+
+test('an image attachment chip draws its thumbnail, not its name', () => {
+  const block = {
+    type: 'image',
+    attachment: { attachmentId: 'sha256:a', mediaType: 'image/png', bytes: 4, width: 2, height: 2, name: 'image.png' },
+  };
+  const loadImage = Object.assign(() => Promise.resolve('blob:later'), { peek: () => 'blob:cached' });
+  assert.equal(bundle.peekImageUrl(loadImage, block), 'blob:cached');
+  const element = bundle.AttachmentChip({ block, loadImage, busy: false, t: ZH, onRemove: () => {} });
+  const img = element.children.find((child) => child?.type === 'img');
+  assert.equal(img?.props?.src, 'blob:cached');
+  assert.equal(element.props.title, 'image.png', 'the name stays in the tooltip');
+  assert.doesNotMatch(textOf(element), /image\.png/, 'the strip shows the picture, not the filename');
+});
+
+test('a file attachment chip keeps its name', () => {
+  const block = { type: 'file', attachment: { attachmentId: 'sha256:f', name: 'notes.txt', bytes: 5 } };
+  assert.equal(bundle.peekImageUrl(() => Promise.resolve('x'), block), null);
+  const element = bundle.AttachmentChip({ block, loadImage: () => Promise.resolve('x'), busy: false, t: ZH, onRemove: () => {} });
+  assert.equal(element.children.some((child) => child?.type === 'img'), false);
+  assert.match(textOf(element), /notes\.txt/);
+});
+
+test('without a loader an image chip still renders a placeholder it can save', () => {
+  const block = { type: 'image', attachment: { attachmentId: 'sha256:b', mediaType: 'image/png', bytes: 4, width: 2, height: 2 } };
+  assert.equal(bundle.peekImageUrl(undefined, block), null);
+  const element = bundle.AttachmentChip({ block, loadImage: undefined, busy: false, t: ZH, onRemove: () => {} });
+  assert.equal(element.children.some((child) => child?.type === 'img'), false);
+  assert.equal(element.props['data-kind'], 'image');
 });
 
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
