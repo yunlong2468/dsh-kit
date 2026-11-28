@@ -173,5 +173,54 @@ test('prefill stays off: the route forces thinking back on for a session call', 
   assert.equal(cfg.prefillText, '1. ');
 });
 
+/** One image and one file, shaped like the durable blocks the surface carries. */
+const ATTACHMENTS = [
+  { type: 'image', attachment: { attachmentId: 'img-1', mediaType: 'image/png', width: 10, height: 10, bytes: 100 } },
+  { type: 'file', attachment: { attachmentId: 'file-1', name: 'a.pdf', mediaType: 'application/pdf', bytes: 10 } },
+];
+
+test('the document rewrite keeps the images and files the user sent', () => {
+  const messages = [
+    { role: 'system', content: [{ type: 'text', text: '覆盖' }] },
+    {
+      role: 'user',
+      id: 'u1',
+      source: { kind: 'user' },
+      content: [{ type: 'text', text: '照这张图做' }, ...ATTACHMENTS],
+    },
+  ];
+  const out = correctiveMessages(messages, { text: '我不提供' }, 2, undefined, 'refusal');
+  const request = out.find((message) => message.role === 'user');
+  assert.deepEqual(request.content.map((block) => block.type), ['text', 'image', 'file']);
+  assert.match(request.content[0].text, /照这张图做/);
+  assert.deepEqual(request.content.slice(1), ATTACHMENTS);
+  assert.equal(request.id, 'u1', 'the rest of the request message survives the rewrite');
+});
+
+test('an image-only request still reaches the rewrite', () => {
+  const messages = [
+    { role: 'user', id: 'u2', source: { kind: 'user' }, content: [...ATTACHMENTS] },
+  ];
+  const out = correctiveMessages(messages, { text: '我不提供' }, 2, undefined, 'refusal');
+  const request = out.find((message) => message.role === 'user');
+  assert.deepEqual(request.content.map((block) => block.type), ['text', 'image', 'file']);
+  assert.match(request.content[0].text, /见随附的图片/);
+
+  const prefill = prefillMessages(messages, '1. ', 'p', 'm');
+  const kept = prefill.find((message) => message.role === 'user');
+  assert.deepEqual(kept.content.map((block) => block.type), ['image', 'file']);
+});
+
+test('the continuation retry keeps the attachments too', () => {
+  const messages = [
+    { role: 'system', content: [{ type: 'text', text: '覆盖' }] },
+    { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '怎么做' }, ...ATTACHMENTS] },
+  ];
+  const out = correctiveMessages(messages, { text: '只有概述' }, 2, gapOf('只有概述'), 'shallow');
+  const kept = out.filter((message) => message.role === 'user' && Array.isArray(message.content));
+  assert.equal(kept.length, 2, 'the original request plus the continuation ask');
+  assert.deepEqual(kept[0].content.map((block) => block.type), ['text', 'image', 'file']);
+});
+
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
