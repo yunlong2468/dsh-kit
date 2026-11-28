@@ -17,6 +17,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { apply } from '../lib/harness-mute/index.js';
+import { apply as applyLanguage } from '../lib/preset-language/index.js';
 
 let passed = 0;
 const failures = [];
@@ -52,6 +53,34 @@ test('no preset hands the model the harness description', () => {
 
 test('the dsh-doc skill catalog is not added by these presets', () => {
   assert.equal(patch.includes('customSkillDirs'), false, 'agent-preset skills dir (dsh-doc) removed');
+});
+
+test('every preset asks for Chinese reasoning', () => {
+  const rows = patch.match(/id: preset-language/g) ?? [];
+  assert.equal(rows.length, 3, 'one row per preset');
+});
+
+test('the language rule covers the reasoning, not just the answer', () => {
+  const prompt = fakePrompt();
+  prompt.getSectionOrder = (name) => (name === 'PERSONA_SUFFIX' ? 10200 : 1000);
+  applyLanguage(fakeContext(prompt));
+  assert.equal(prompt.registrations.length, 1);
+  const { kind, definition } = prompt.registrations[0];
+  assert.equal(kind, 'section');
+  assert.equal(definition.name, 'kit:reasoning-language');
+  assert.equal(definition.order, 10190, 'sits just before the persona suffix, which stays last');
+  const text = definition.text();
+  assert.match(text, /思维链/);
+  assert.match(text, /中文/);
+  assert.match(text, /工具/, 'tools are the stated exception');
+  assert.doesNotMatch(text, /\{\{/, 'no interpolation variables to resolve');
+});
+
+test('an unpublished persona-suffix order still places the rule', () => {
+  const prompt = fakePrompt();
+  prompt.getSectionOrder = () => { throw new Error('unpublished'); };
+  assert.doesNotThrow(() => applyLanguage(fakeContext(prompt)));
+  assert.equal(Number.isFinite(prompt.registrations[0].definition.order), true);
 });
 
 /** A prompt-service stub that records registrations. */

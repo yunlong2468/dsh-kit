@@ -32,6 +32,9 @@
           # model gets neither the checkout guidance nor the Web GUI URL.
           - id: harness-mute
             name: '@local/dsh-kit/harness-mute'
+          # 中文思维链与中文回答；英文只留在工具、命令、代码、路径、日志原文里。
+          - id: preset-language
+            name: '@local/dsh-kit/preset-language'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -297,6 +300,9 @@
           # model gets neither the checkout guidance nor the Web GUI URL.
           - id: harness-mute
             name: '@local/dsh-kit/harness-mute'
+          # 中文思维链与中文回答；英文只留在工具、命令、代码、路径、日志原文里。
+          - id: preset-language
+            name: '@local/dsh-kit/preset-language'
 
     - id: preset-cordis-unrestricted
       name: '@deepseek-ai/dsh-agent-preset'
@@ -444,6 +450,9 @@
           # model gets neither the checkout guidance nor the Web GUI URL.
           - id: harness-mute
             name: '@local/dsh-kit/harness-mute'
+          # 中文思维链与中文回答；英文只留在工具、命令、代码、路径、日志原文里。
+          - id: preset-language
+            name: '@local/dsh-kit/preset-language'
 
 # Host rows.
 
