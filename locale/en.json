@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Strict-mode kit",
-    "description": "Message editing, prompt editing, refusal reversal, and the strict and unrestricted agent presets in one bundle."
+    "description": "Message editing, prompt editing, refusal reversal with per-decision status rows in the work-steps list, and the strict and unrestricted agent presets in one bundle."
   }
 }
