@@ -61,12 +61,15 @@
 
 Chat Completions 的「对话前缀续写」在这里有一个等价物：把最后一条消息改成 assistant 并给它一段开头。我们走的 Messages 协议本身就有这个语义，所以不需要 `/beta` 端点，也不需要 `prefix: true` 标志——只多一条 message。
 
+**前缀文本由你定**：仓库里、示例里出现的 `python` 只是 DeepSeek 官方样例的语言，不是默认值。可以从两处设置，值相等——输入栏里的「前缀」按钮（推荐，改完立即生效并持久化到 `<profile>/refusal-reverse.json`），或 `refusal-reverse` 行的 config：
+
 ```yaml
 - id: refusal-reverse
   config:
-    prefixText: "```python\n"   # 每个被守卫的请求都在末尾接上这段开头
-    prefixStop: ["```"]          # 命中即截断，避免模型在代码块后面继续解释
+    prefixText: ""               # 空字符串 = 关闭；任何文本都可以：```cpp、```js、## 结论、一句开头
+    prefixStop: []               # 命中即截断，逗号分隔即可，例如 ["```"]
 ```
+
 
 请求形状（自定义上下文注入仍在 user 请求之前，前缀永远最后一条）：
 

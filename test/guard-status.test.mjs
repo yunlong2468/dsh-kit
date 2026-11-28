@@ -564,5 +564,46 @@ test('the switch stays hidden until the host reports the current mode', () => {
   // No fetch in this harness, so the container must render nothing rather than guess:
   // a wrong initial state would let one click flip approval the wrong way.
   assert.equal(bundle.PolicySwitch(), null);
-});console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
+});test('the prefix editor shows the current prefix and lets the person replace it', () => {
+  const panel = bundle.PrefixPanelView({
+    text: '```cpp\n',
+    stops: '```, END',
+    busy: false,
+    problem: '',
+    onChangeText: () => {},
+    onChangeStops: () => {},
+    onSave: () => {},
+    onClear: () => {},
+    onClose: () => {},
+  });
+  assert.equal(panel.props['data-kind'], 'prefix');
+  const textarea = panel.children.find((child) => child?.type === 'textarea');
+  assert.equal(textarea.props.value, '```cpp\n', 'the value is whatever the user set, not a fixed language');
+  const input = panel.children.find((child) => child?.type === 'label')?.children?.[1];
+  assert.equal(input.props.value, '```, END');
+  const buttons = [];
+  const walk = (element) => {
+    if (element === null || typeof element !== 'object') return;
+    if (element.type === 'button') buttons.push(textOf(element));
+    for (const child of Array.isArray(element.children) ? element.children : []) walk(child);
+  };
+  walk(panel);
+  assert.deepEqual(buttons, ['×', '清除', '保存']);
+  assert.match(textOf(panel), /只对被前缀的调用关闭思考/);
+});
+
+test('the closed control reads as on or off', () => {
+  const off = bundle.PrefixControl();
+  assert.equal(off.props['data-kind'], 'prefix');
+  assert.equal(off.props['data-on'], 'false');
+  assert.match(textOf(off), /前缀/);
+});
+
+test('stop sequences parse from the comma field, keeping literal escapes', () => {
+  assert.deepEqual(bundle.parseStops('```, END'), ['```', 'END']);
+  assert.deepEqual(bundle.parseStops('a，b'), ['a', 'b'], 'full-width comma too');
+  assert.deepEqual(bundle.parseStops('\\n'), ['\n'], 'a typed \\n becomes a real newline');
+  assert.deepEqual(bundle.parseStops(''), []);
+});
+console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;

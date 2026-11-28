@@ -260,7 +260,10 @@ test('the approval switch reads and flips through one route', async () => {
   let current = 'ask';
   const handler = createPolicyHandler({
     read: () => ({ onRefusal: current, refusalAskTimeoutMs: 600000 }),
-    write: (next) => { current = next; return next; },
+    write: (patch) => {
+      if (typeof patch?.onRefusal === 'string') current = patch.onRefusal;
+      return { onRefusal: current };
+    },
   });
   const call = async (method, headers, body) => {
     const req = fakeRequest(headers, body ?? '');
@@ -290,11 +293,17 @@ test('the switch survives a restart because it is written beside the profile', (
   try {
     const file = join(dir, 'refusal-reverse.json');
     assert.equal(readPolicy(file), null, 'no file yet: the configured default wins');
-    assert.equal(writePolicy(file, 'discard'), true);
-    assert.equal(readPolicy(file), 'discard');
-    assert.equal(writePolicy(file, 'ask'), true);
-    assert.equal(readPolicy(file), 'ask');
+    assert.equal(writePolicy(file, { onRefusal: 'discard' }), true);
+    assert.equal(readPolicy(file).onRefusal, 'discard');
+    assert.equal(writePolicy(file, { onRefusal: 'ask' }), true);
+    assert.equal(readPolicy(file).onRefusal, 'ask');
     assert.equal(policyPathOf({ get: () => ({ dir }) }), file, 'resolved from the profile dir');
+    // The prefix is a user value, so it persists in the same file and survives a restart.
+    assert.equal(writePolicy(file, { prefixText: '```cpp\\n', prefixStop: ['```'] }), true);
+    const stored = readPolicy(file);
+    assert.equal(stored.prefixText, '```cpp\\n');
+    assert.deepEqual(stored.prefixStop, ['```']);
+    assert.equal(stored.onRefusal, 'ask', 'a prefix write keeps the approval mode');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
