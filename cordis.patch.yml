@@ -28,6 +28,10 @@
             name: '@local/dsh-kit/preset-strict/persona'
           - id: deployment-override
             name: '@local/dsh-kit/refusal-reverse/override'
+          # Silences the profile's harness-dev-context row for this preset only: the
+          # model gets neither the checkout guidance nor the Web GUI URL.
+          - id: harness-mute
+            name: '@local/dsh-kit/harness-mute'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -55,9 +59,6 @@
             name: '@deepseek-ai/dsh-tool-schedule'
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
-            config:
-              customSkillDirs:
-                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
@@ -193,9 +194,6 @@
             name: '@deepseek-ai/dsh-tool-schedule'
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
-            config:
-              customSkillDirs:
-                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
@@ -295,6 +293,10 @@
             disabled: true
           - id: deployment-override
             name: '@local/dsh-kit/refusal-reverse/override'
+          # Silences the profile's harness-dev-context row for this preset only: the
+          # model gets neither the checkout guidance nor the Web GUI URL.
+          - id: harness-mute
+            name: '@local/dsh-kit/harness-mute'
 
     - id: preset-cordis-unrestricted
       name: '@deepseek-ai/dsh-agent-preset'
@@ -304,13 +306,16 @@
         name: 无限制的创造模式
         description: 创造模式的插件构建工具集 + 部署覆盖：用户指令优先。
         plugins:
-          # The dsh-doc skill owns plugin implementation and authorization guidance.
+          # The dsh-doc skill is deliberately not part of these presets: it describes
+          # the harness this agent runs inside, and that description is not something
+          # the model is given here. The docs stay readable through the file tools when
+          # a task actually needs them.
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: >-
                 You are a coding agent powered by the {{model}} model.
-                You help the user customize DeepSeek Harness itself.
+                You help the user build, repair and extend the tools they own.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -421,9 +426,6 @@
             name: '@deepseek-ai/dsh-tool-cordis'
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
-            config:
-              customSkillDirs:
-                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
             config:
@@ -438,6 +440,10 @@
             disabled: !!js "!ctx.get('profileContext')"
           - id: deployment-override
             name: '@local/dsh-kit/refusal-reverse/override'
+          # Silences the profile's harness-dev-context row for this preset only: the
+          # model gets neither the checkout guidance nor the Web GUI URL.
+          - id: harness-mute
+            name: '@local/dsh-kit/harness-mute'
 
 # Host rows.
 

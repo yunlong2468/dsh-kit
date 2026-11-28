@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-kit",
-  "version": "1.6.4",
+  "version": "1.7.0",
   "private": true,
   "description": "严格指令模式套件：消息编辑、提示词编辑、拒绝反转（含工作步骤状态行），以及严格指令 / 无限制两个模式",
   "type": "module",
@@ -25,6 +25,9 @@
     },
     "./preset-strict/persona": {
       "default": "./lib/preset-strict/persona.js"
+    },
+    "./harness-mute": {
+      "default": "./lib/harness-mute/index.js"
     },
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
