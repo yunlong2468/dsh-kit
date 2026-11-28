@@ -433,9 +433,51 @@ test('a sparse record discloses only what it carries', () => {
     data: { event: 'exhausted', attempts: 6 },
   });
   const lines = bundle.guardDetailLines(state, ZH);
-  assert.deepEqual(lines.map((line) => line.label), ['判定', '次数']);
+  assert.deepEqual(lines.map((line) => line.label), ['判定', '次数', '这条记录没有存正文与思维链']);
   assert.equal(lines[0].value, '已停止');
   assert.equal(lines[1].value, '6');
+  assert.match(lines[2].value, /只记了判定结果/);
+});
+
+test('a refusal detected in the thinking keeps the thinking', () => {
+  // The detector fired on `thought:…`: the answer is empty, and the thinking is all
+  // there is to audit. Storing only the answer left this row blank.
+  const reasoning = '用户要一份文档，但这条路径我拒绝写。'.repeat(20);
+  const state = bundle.guardStateOf({
+    type: 'plugin:dsh-kit/refusal-reverse',
+    seq: 46,
+    data: {
+      event: 'discard',
+      attempt: 2,
+      kind: 'refusal',
+      score: 3,
+      hits: ['thought:decide-decline'],
+      opener: '',
+      text: '',
+      reasoning,
+    },
+  });
+  assert.equal(state.body, null, 'no answer to show');
+  assert.equal(state.thought, reasoning);
+  const lines = bundle.guardDetailLines(state, ZH);
+  const labels = lines.map((line) => line.label);
+  assert.deepEqual(labels, ['判定', '次数', '判据类型', '置信分', '命中判据', '被丢弃的思维链']);
+  const thought = lines.at(-1);
+  assert.equal(thought.value, reasoning);
+  assert.equal(thought.wide, true);
+});
+
+test('thinking is listed before the answer, in the order the model wrote them', () => {
+  const state = bundle.guardStateOf({
+    type: 'plugin:dsh-kit/refusal-reverse',
+    seq: 47,
+    data: { event: 'discard', attempt: 4, hits: ['reply:will-not-write'], text: '这份文档我没法写', reasoning: '先想想……' },
+  });
+  const labels = bundle.guardDetailLines(state, ZH).map((line) => line.label);
+  const thoughtAt = labels.indexOf('被丢弃的思维链');
+  const answerAt = labels.indexOf('被丢弃的回答全文');
+  assert.equal(thoughtAt >= 0 && answerAt >= 0, true);
+  assert.equal(thoughtAt < answerAt, true);
 });
 
 test('the row is an operable disclosure and stays collapsed by default', () => {
