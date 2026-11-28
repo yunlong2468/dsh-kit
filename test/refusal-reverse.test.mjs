@@ -167,9 +167,9 @@ test('the prefill retry ends on an assistant turn that has already started', () 
   assert.equal(out.some((message) => message.role === 'assistant' && message !== out.at(-1)), false);
 });
 
-test('configuration enables prefill on the same route', () => {
+test('prefill stays off: the route forces thinking back on for a session call', () => {
   const cfg = normalizeConfig({});
-  assert.equal(cfg.prefill, true);
+  assert.equal(cfg.prefill, false, 'an assistant turn without its thinking block fails the whole request');
   assert.equal(cfg.prefillText, '1. ');
 });
 
