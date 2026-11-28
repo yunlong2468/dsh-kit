@@ -299,6 +299,19 @@ test('the switch survives a restart because it is written beside the profile', (
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test('a verdict question and a budget question are separate tickets', () => {
+  // Same session, different decisions: reusing one ticket for both would answer the
+  // wrong question with the wrong form.
+  const registry = createTicketRegistry();
+  const verdict = registry.open('s-kinds', { kind: 'verdict' });
+  const rounds = registry.open('s-kinds', { kind: 'rounds' });
+  assert.notEqual(verdict.id, rounds.id);
+  assert.equal(registry.openOf('s-kinds', 'verdict').id, verdict.id);
+  assert.equal(registry.openOf('s-kinds', 'rounds').id, rounds.id);
+  assert.equal(registry.open('s-kinds', { kind: 'verdict' }).id, verdict.id, 'same kind reuses its own');
+  verdict.close('test');
+  rounds.close('test');
+});
 await Promise.all(pending);
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
