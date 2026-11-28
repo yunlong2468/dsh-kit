@@ -1,4 +1,4 @@
-# 严格指令套件
+﻿# 严格指令套件
 
 一个包，六件事：
 
@@ -95,4 +95,4 @@ node bin/kit-repair.mjs safe-mode-on  # 套件把 DSH 拖到起不来时：从 p
 
 DSH 还活着的时候也可以直接走 HTTP：`GET /dsh-repair/health`、`POST /dsh-repair/run`（`{"action":"diagnose"}`，需头 `x-dsh-repair: 1`）。改完套件的文件后先跑一次 `diagnose`：`problems` 非空就别提交。
 
-界面上不用记命令：右下角常驻一个 **⇧ 修复** 药丸（`@local/dsh-repair` 的面板），点开就是「诊断 / 去 BOM / 快照 / 还原 / 丢弃改动 / 安全模式」七个按钮，状态灯直接告诉你套件现在是否健康。
+界面上不用记命令：右下角常驻一个 **⇧ 修复** 药丸（`@local/dsh-repair` 的面板），里面是「诊断 / 去 BOM / 丢弃改动 / 备份 / 备份历史 / 套件启用拉杆」。备份含套件整棵树与 profile 的 package.json 与 patch，还原前会自动先备份当前状态；状态灯直接告诉你套件现在是否健康。
