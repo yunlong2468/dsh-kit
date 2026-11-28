@@ -57,30 +57,18 @@
 
 关掉这些行：在 `refusal-reverse` 行的 config 里设 `statusRecords: false`。守卫照常工作，只是不再留痕。
 
-### 前缀续写（1.15.0）
+### 前缀续写：由判定卡决定，跟会话走（1.16.0）
 
-Chat Completions 的「对话前缀续写」在这里有一个等价物：把最后一条消息改成 assistant 并给它一段开头。我们走的 Messages 协议本身就有这个语义，所以不需要 `/beta` 端点，也不需要 `prefix: true` 标志——只多一条 message。
+前缀不是部署设置，而是**你在判定卡上顺手填的一句开头**。它只在一个地方产生、只作用于一次重写：
 
-**前缀文本由你定**：仓库里、示例里出现的 `python` 只是 DeepSeek 官方样例的语言，不是默认值。可以从两处设置，值相等——输入栏里的「前缀」按钮（推荐，改完立即生效并持久化到 `<profile>/refusal-reverse.json`），或 `refusal-reverse` 行的 config：
+1. 判定命中 → 判定卡（消息页）出现，卡上有「重写前缀（可选）」文本框与「遇到这些就停」输入框；
+2. 你点「丢弃并重写」→ 这段前缀随该次回答提交，重写请求末尾就多一条 assistant 消息，模型从那句往下写；
+3. 前缀**按会话记在宿主内存里**：同一会话下一次判定卡沿用上一次填的前缀，别的会话互不影响；
+4. 点「放行这次输出」→ 前缀不参与，那段回答原样放出去。
 
-```yaml
-- id: refusal-reverse
-  config:
-    prefixText: ""               # 空字符串 = 关闭；任何文本都可以：```cpp、```js、## 结论、一句开头
-    prefixStop: []               # 命中即截断，逗号分隔即可，例如 ["```"]
-```
+思考模式只对**这次带前缀的请求**关闭——带前缀的 assistant 轮没有 thinking 块，开着思考时 provider 会以 `INVALID_REQUEST: The 'content[].thinking' in the thinking mode must be passed back to the API` 拒绝，这正是 1.15.x 把前缀加到每个请求上踩到的坑。全局推理设置不动。
 
-
-请求形状（自定义上下文注入仍在 user 请求之前，前缀永远最后一条）：
-
-```
-[system…] [注入的上下文…] [最后一轮 user 请求] [assistant: "```python\n"]
-```
-
-- **思考只对被前缀的调用关闭**（带上这条 assistant 前缀后，provider 要求每个历史 assistant 轮都带 thinking 块，而它没有）。`reasoningEffort: 'off'` 只随该次请求走，全局设置不动。
-- 只加在最后一轮是 user 的请求上；最后一轮已经是 assistant（模型自己刚说完）就跳过，否则模型会去续自己而不是续用户的请求。
-- 自动重写（纠正/预填）**不带**前缀：那两次调用的形状是「按这个要求重新回答」或「从这里往下写」，两种开头互相冲突；`prefillText` 是独立的一条路径。
-- `stop` 命中时 provider 报 `stop_sequence`，适配器按普通 `stop` 处理，守卫判定照常进行。
+输入栏里的前缀入口已移除：前缀属于「某一次重写」的上下文，不属于输入框常驻开关。
 
 ### 丢弃还是放行：由你决定（1.13.0）
 

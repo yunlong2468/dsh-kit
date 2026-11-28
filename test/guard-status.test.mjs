@@ -564,60 +564,46 @@ test('the switch stays hidden until the host reports the current mode', () => {
   // No fetch in this harness, so the container must render nothing rather than guess:
   // a wrong initial state would let one click flip approval the wrong way.
   assert.equal(bundle.PolicySwitch(), null);
-});test('the prefix editor shows the current prefix and lets the person replace it', () => {
-  const panel = bundle.PrefixPanelView({
-    text: '```cpp\n',
-    stops: '```, END',
-    busy: false,
-    problem: '',
-    onChangeText: () => {},
-    onChangeStops: () => {},
-    onSave: () => {},
-    onClear: () => {},
-    onClose: () => {},
+});test('the decision card carries the rewrite prefix fields', () => {
+  const row = bundle.RefusalInputNodeView({
+    node: {
+      data: {
+        phase: 'open',
+        kind: 'verdict',
+        ticketId: 'rr-prefix',
+        attempt: 1,
+        score: 3,
+        hits: ['reply:as-ai'],
+        text: '这次我不写',
+        reasoning: '',
+        timeoutMs: 600000,
+      },
+    },
+    t: ZH,
   });
-  assert.equal(panel.props['data-kind'], 'prefix');
-  const textarea = panel.children.find((child) => child?.type === 'textarea');
-  assert.equal(textarea.props.value, '```cpp\n', 'the value is whatever the user set, not a fixed language');
-  const input = panel.children.find((child) => child?.type === 'label')?.children?.[1];
-  assert.equal(input.props.value, '```, END');
-  const buttons = [];
+  const text = textOf(row);
+  assert.match(text, /重写前缀/, 'the field is on the card, not in the input bar');
+  assert.match(text, /遇到这些就停/);
+  const fields = [];
   const walk = (element) => {
     if (element === null || typeof element !== 'object') return;
-    if (element.type === 'button') buttons.push(textOf(element));
+    if (element.type === 'textarea' || element.type === 'input') fields.push(element);
     for (const child of Array.isArray(element.children) ? element.children : []) walk(child);
   };
-  walk(panel);
-  assert.deepEqual(buttons, ['×', '清除', '保存']);
-  assert.match(textOf(panel), /只对被前缀的调用关闭思考/);
-});
-
-test('the closed control reads as on or off', () => {
-  const off = bundle.PrefixControl();
-  assert.equal(off.props['data-kind'], 'prefix');
-  assert.equal(off.props['data-on'], 'false');
-  assert.match(textOf(off), /前缀/);
+  walk(row);
+  assert.equal(fields.length, 2, 'one prefix textarea and one stop input');
+  assert.equal(fields[0].props['aria-label'], '重写前缀');
+  assert.equal(fields[1].props['aria-label'], '停止序列');
+  for (const field of fields) {
+    assert.equal(field.props.value, '', 'nothing is prefilled: the person decides');
+  }
 });
 
 test('stop sequences parse from the comma field, keeping literal escapes', () => {
-  assert.deepEqual(bundle.parseStops('```, END'), ['```', 'END']);
+  assert.deepEqual(bundle.parseStops('a, b'), ['a', 'b']);
   assert.deepEqual(bundle.parseStops('a，b'), ['a', 'b'], 'full-width comma too');
   assert.deepEqual(bundle.parseStops('\\n'), ['\n'], 'a typed \\n becomes a real newline');
   assert.deepEqual(bundle.parseStops(''), []);
-});
-test('a prefix save carries the approval mode, so it works against either host', () => {
-  // The first route shape accepted only `onRefusal`; sending just the prefix fields got
-  // "onRefusal must be ask or discard" and the save was rejected.
-  assert.deepEqual(
-    bundle.policyPatchWithMode('ask', { prefixText: '```cpp\n', prefixStop: ['```'] }),
-    { onRefusal: 'ask', prefixText: '```cpp\n', prefixStop: ['```'] },
-  );
-  assert.deepEqual(
-    bundle.policyPatchWithMode(null, { prefixText: '' }),
-    { prefixText: '' },
-    'unknown mode adds nothing: the new host merges a subset',
-  );
-  assert.deepEqual(bundle.policyPatchWithMode('discard', {}), { onRefusal: 'discard' });
 });
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;

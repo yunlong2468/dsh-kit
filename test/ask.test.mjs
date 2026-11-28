@@ -29,7 +29,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const LIMITS = { maxExtraRounds: 3, maxContextChars: 40, maxCotChars: 20 };
+const LIMITS = { maxExtraRounds: 3, maxContextChars: 40, maxCotChars: 20, maxPrefixChars: 200 };
 
 let passed = 0;
 const failures = [];
@@ -89,11 +89,12 @@ async function post(headers, body, { registry, limits = LIMITS } = {}) {
 }
 
 test('limits come from the config, with safe fallbacks', () => {
-  assert.deepEqual(limitsOf({}), { maxExtraRounds: 3, maxContextChars: 4000, maxCotChars: 2000 });
-  assert.deepEqual(limitsOf({ maxExtraRounds: 1, maxContextChars: 10, maxCotChars: 5 }), {
+  assert.deepEqual(limitsOf({}), { maxExtraRounds: 3, maxContextChars: 4000, maxCotChars: 2000, maxPrefixChars: 4000 });
+  assert.deepEqual(limitsOf({ maxExtraRounds: 1, maxContextChars: 10, maxCotChars: 5, maxPrefixChars: 30 }), {
     maxExtraRounds: 1,
     maxContextChars: 10,
     maxCotChars: 5,
+    maxPrefixChars: 30,
   });
 });
 
@@ -222,6 +223,8 @@ test('a verdict ticket normalizes to a decision and ignores the round fields', (
     context: '',
     cot: '',
     decision: 'pass',
+    prefixText: '',
+    prefixStop: [],
   });
   assert.equal(normalizeInput({ decision: 'discard' }, LIMITS, 'verdict').decision, 'discard');
 });
@@ -260,10 +263,7 @@ test('the approval switch reads and flips through one route', async () => {
   let current = 'ask';
   const handler = createPolicyHandler({
     read: () => ({ onRefusal: current, refusalAskTimeoutMs: 600000 }),
-    write: (patch) => {
-      if (typeof patch?.onRefusal === 'string') current = patch.onRefusal;
-      return { onRefusal: current };
-    },
+    write: (next) => { current = next; return next; },
   });
   const call = async (method, headers, body) => {
     const req = fakeRequest(headers, body ?? '');
@@ -293,17 +293,11 @@ test('the switch survives a restart because it is written beside the profile', (
   try {
     const file = join(dir, 'refusal-reverse.json');
     assert.equal(readPolicy(file), null, 'no file yet: the configured default wins');
-    assert.equal(writePolicy(file, { onRefusal: 'discard' }), true);
-    assert.equal(readPolicy(file).onRefusal, 'discard');
-    assert.equal(writePolicy(file, { onRefusal: 'ask' }), true);
-    assert.equal(readPolicy(file).onRefusal, 'ask');
+    assert.equal(writePolicy(file, 'discard'), true);
+    assert.equal(readPolicy(file), 'discard');
+    assert.equal(writePolicy(file, 'ask'), true);
+    assert.equal(readPolicy(file), 'ask');
     assert.equal(policyPathOf({ get: () => ({ dir }) }), file, 'resolved from the profile dir');
-    // The prefix is a user value, so it persists in the same file and survives a restart.
-    assert.equal(writePolicy(file, { prefixText: '```cpp\\n', prefixStop: ['```'] }), true);
-    const stored = readPolicy(file);
-    assert.equal(stored.prefixText, '```cpp\\n');
-    assert.deepEqual(stored.prefixStop, ['```']);
-    assert.equal(stored.onRefusal, 'ask', 'a prefix write keeps the approval mode');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -320,6 +314,16 @@ test('a verdict question and a budget question are separate tickets', () => {
   assert.equal(registry.open('s-kinds', { kind: 'verdict' }).id, verdict.id, 'same kind reuses its own');
   verdict.close('test');
   rounds.close('test');
+});
+test('a verdict ticket can carry the rewrite prefix typed on the card', () => {
+  assert.equal(validateInput({ decision: 'discard', prefixText: '好的，', prefixStop: ['以上'] }, LIMITS, 'verdict'), undefined);
+  assert.match(String(validateInput({ decision: 'discard', prefixText: 'x'.repeat(201) }, LIMITS, 'verdict')), /prefixText exceeds 200/);
+  assert.match(String(validateInput({ decision: 'discard', prefixStop: [1] }, LIMITS, 'verdict')), /prefixStop must be/);
+  const input = normalizeInput({ decision: 'discard', prefixText: '好的，', prefixStop: [' 以上 ', ''] }, LIMITS, 'verdict');
+  assert.equal(input.decision, 'discard');
+  assert.equal(input.prefixText, '好的，');
+  assert.deepEqual(input.prefixStop, ['以上'], 'trimmed, empty entries dropped');
+  assert.equal(normalizeInput({ decision: 'pass' }, LIMITS, 'verdict').prefixText, '');
 });
 await Promise.all(pending);
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
