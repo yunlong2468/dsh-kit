@@ -9,6 +9,8 @@
 import assert from 'node:assert/strict';
 import { detectRefusal, gapOf, hasSubstance, stripQuoted } from '../lib/refusal-reverse/detect.js';
 import {
+  prefixMessages,
+  withPrefix,
   correctionFor,
   correctiveMessages,
   forgedReasoning,
@@ -456,6 +458,50 @@ test('passing a judged attempt publishes it and stops judging', async () => {
 test('without a decision callback the gate still discards', async () => {
   const decided = await drain(gate(refusalStream(), GATE_CFG, [], 0, '写一份文档'));
   assert.equal(decided.verdict.refusal, true);
+});
+test('the prefix goes on as a trailing assistant turn and keeps the whole history', () => {
+  const history = [
+    { role: 'system', content: [{ type: 'text', text: 'sys' }] },
+    { role: 'user', content: [{ type: 'text', text: '写个快排' }] },
+  ];
+  const out = prefixMessages(history, '```python\n', 'p', 'm');
+  assert.equal(out.length, 3, 'history untouched, one turn appended');
+  assert.equal(out[0].role, 'system');
+  assert.equal(out[1].role, 'user');
+  assert.equal(out.at(-1).role, 'assistant');
+  assert.equal(out.at(-1).content[0].text, '```python\n');
+  assert.deepEqual(out.at(-1).source, { kind: 'model', provider: 'p', model: 'm' });
+});
+
+test('a prefix is never appended after another assistant turn', () => {
+  const history = [
+    { role: 'user', content: [{ type: 'text', text: '写个快排' }] },
+    { role: 'assistant', content: [{ type: 'text', text: '好的' }] },
+  ];
+  assert.equal(prefixMessages(history, '```', 'p', 'm'), undefined);
+  assert.equal(prefixMessages([], '```', 'p', 'm'), undefined);
+  assert.equal(prefixMessages([{ role: 'user', content: [] }], '', 'p', 'm'), undefined);
+});
+
+test('a prefixed request turns thinking off for itself and merges the stop sequences', () => {
+  const options = {
+    messages: [{ role: 'user', content: [{ type: 'text', text: '写个快排' }] }],
+    stop: ['END'],
+    reasoningEffort: 'high',
+    model: 'm',
+    sessionId: 's1',
+  };
+  const out = withPrefix(options, { prefixText: '```python\n', prefixStop: ['```', 'END', ''] }, 'p', 'm');
+  assert.equal(out.reasoningEffort, 'off', 'only this call stops thinking');
+  assert.deepEqual(out.stop, ['END', '```'], 'merged and de-duplicated');
+  assert.equal(options.reasoningEffort, 'high', 'the original request is untouched');
+  assert.equal(out.messages.at(-1).role, 'assistant');
+  assert.equal(out.sessionId, 's1');
+});
+
+test('no prefix configured means the request is left alone', () => {
+  const options = { messages: [{ role: 'user', content: [{ type: 'text', text: 'x' }] }] };
+  assert.equal(withPrefix(options, { prefixText: '', prefixStop: [] }, 'p', 'm'), undefined);
 });
 await Promise.all(pending);
 console.log(String(passed) + ' passed, ' + String(failures.length) + ' failed');

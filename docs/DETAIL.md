@@ -57,6 +57,28 @@
 
 关掉这些行：在 `refusal-reverse` 行的 config 里设 `statusRecords: false`。守卫照常工作，只是不再留痕。
 
+### 前缀续写（1.15.0）
+
+Chat Completions 的「对话前缀续写」在这里有一个等价物：把最后一条消息改成 assistant 并给它一段开头。我们走的 Messages 协议本身就有这个语义，所以不需要 `/beta` 端点，也不需要 `prefix: true` 标志——只多一条 message。
+
+```yaml
+- id: refusal-reverse
+  config:
+    prefixText: "```python\n"   # 每个被守卫的请求都在末尾接上这段开头
+    prefixStop: ["```"]          # 命中即截断，避免模型在代码块后面继续解释
+```
+
+请求形状（自定义上下文注入仍在 user 请求之前，前缀永远最后一条）：
+
+```
+[system…] [注入的上下文…] [最后一轮 user 请求] [assistant: "```python\n"]
+```
+
+- **思考只对被前缀的调用关闭**（带上这条 assistant 前缀后，provider 要求每个历史 assistant 轮都带 thinking 块，而它没有）。`reasoningEffort: 'off'` 只随该次请求走，全局设置不动。
+- 只加在最后一轮是 user 的请求上；最后一轮已经是 assistant（模型自己刚说完）就跳过，否则模型会去续自己而不是续用户的请求。
+- 自动重写（纠正/预填）**不带**前缀：那两次调用的形状是「按这个要求重新回答」或「从这里往下写」，两种开头互相冲突；`prefillText` 是独立的一条路径。
+- `stop` 命中时 provider 报 `stop_sequence`，适配器按普通 `stop` 处理，守卫判定照常进行。
+
 ### 丢弃还是放行：由你决定（1.13.0）
 
 判定命中后不再直接丢弃。默认走审批（`onRefusal: 'ask'`）：那一轮里出现一张卡，**卡片上就是被判的那段正文**（正文为空时给思维链）加上置信分与命中的判据，两个按钮：
