@@ -80,3 +80,17 @@ Invoke-RestMethod -Method Post -Uri "$env:DSH_WEB_URL/message-edit/guard-probe" 
 成功返回 `{"ok":true,"sessionId":"…","seq":…,"record":{…}}`，刷新页面后会话末尾多一行「严格指令 · 第 1 次重写已交付（预填）」。记录带 `probe: true`，不进模型、不占 token，和真实判定可区分。
 
 这个路由是宿主侧代码，只有宿主重载后才存在（重启应用，或重载本 bundle）；没重载时 POST 会返回 405。探针写在会话末尾，所以它落在轮次之外，只是一行独立过程行；真实判定发生在某一轮内，会并进那一轮的工作步骤组。
+
+## 兜底：套件坏了怎么办
+
+旁边有一个**独立**的组合包 `@local/dsh-repair`（不 import 任何 DSH 内部包、没有客户端半边），它不依赖本套件，所以套件加载不了时它照样能起来：
+
+```powershell
+cd 'D:\上班的文件\科能未来金刚\普通需求专用\无限制模式\dsh-repair'
+node bin/kit-repair.mjs diagnose      # 清单编码 / JSON / 语法 / 客户端 bundle / git 一次看完
+node bin/kit-repair.mjs fix-encoding  # 去 BOM（带备份）
+node bin/kit-repair.mjs snapshot      # 动 git 之前先存档
+node bin/kit-repair.mjs safe-mode-on  # 套件把 DSH 拖到起不来时：从 profile 移除，重启即干净启动
+```
+
+DSH 还活着的时候也可以直接走 HTTP：`GET /dsh-repair/health`、`POST /dsh-repair/run`（`{"action":"diagnose"}`，需头 `x-dsh-repair: 1`）。改完套件的文件后先跑一次 `diagnose`：`problems` 非空就别提交。
