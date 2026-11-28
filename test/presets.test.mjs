@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { apply } from '../lib/harness-mute/index.js';
 import { apply as applyLanguage } from '../lib/preset-language/index.js';
+import { STRICT_DEFAULTS } from '../lib/preset-strict/store.js';
 
 let passed = 0;
 const failures = [];
@@ -58,6 +59,33 @@ test('the dsh-doc skill catalog is not added by these presets', () => {
 test('every preset asks for Chinese reasoning', () => {
   const rows = patch.match(/id: preset-language/g) ?? [];
   assert.equal(rows.length, 3, 'one row per preset');
+});
+
+test('each preset carries a professional identity, not a tool description', () => {
+  // The old text was one line of "you are a coding agent powered by X": no rank, no
+  // standard of conduct, so the model filled the blank in with "AI assistant".
+  // Comments are not prompt text, so they are stripped before the check.
+  const promptText = patch.split('\n').filter((line) => !line.trim().startsWith('#')).join('\n');
+  assert.equal(promptText.includes('coding agent'), false, 'the generic identity line is gone');
+  const prefixes = [...promptText.matchAll(/^\s+prefix: \|-$/gm)];
+  assert.equal(prefixes.length, 2, 'ptc-unrestricted and cordis-unrestricted both use a block identity');
+  for (const role of ['执行负责人', '平台工程师']) {
+    assert.equal(promptText.includes(role), true, `${role} is named`);
+  }
+  assert.equal(promptText.includes('不预先拒绝、不自我审查'), true, 'the identity states its standard of conduct');
+});
+
+test('the strict preset identity lives in its editable store and names the role', () => {
+  assert.match(STRICT_DEFAULTS.prefix, /交付负责人/);
+  assert.equal(STRICT_DEFAULTS.prefix.split('\n').length, 4, 'four lines: role, execution, delivery, speech');
+  assert.match(STRICT_DEFAULTS.prefix, /第一句就是产物/);
+  assert.doesNotMatch(STRICT_DEFAULTS.prefix, /coding agent/);
+  assert.doesNotMatch(STRICT_DEFAULTS.prefix, /DeepSeek Harness/);
+});
+
+test('the strict suffix speaks the same language as the rest of the preset', () => {
+  assert.match(STRICT_DEFAULTS.suffix, /^## 用户指令优先/);
+  assert.doesNotMatch(STRICT_DEFAULTS.suffix, /The user's most recent instruction/);
 });
 
 test('the language rule covers the reasoning, not just the answer', () => {
