@@ -68,7 +68,14 @@
 
 `600` 秒内不选就按「丢弃并重写」处理（`refusalAskTimeoutMs`，毫秒，可改）。判定卡只写一条 log-only 记录（`awaiting-verdict` → `verdict-decided` / `verdict-timeout` / `verdict-aborted`），模型读不到。
 
-同一个问题也出现在**输入栏**里：权限控制右边（`conversation.input.left`）会多一个「待裁决」小条，两个按钮是「丢弃」「放行」，悬停显示被判的那段文字开头。它和转写里的判定卡是同一张票据——在哪边点都算回答，结算后两边同时收起。
+**输入栏里放的是开关，不是状态**：权限控制右边（`conversation.input.left`）是一个「审批」拉杆——
+
+| 位置 | 内容 |
+|---|---|
+| 输入栏 | 「审批」拉杆：**开** = 命中先问你（就是上面那张判定卡）；**关** = 命中直接丢弃并重写，不问。读 `GET /refusal-reverse/policy`，翻动时 `POST` 同一个地址（头 `x-refusal-reverse: 1`） |
+| 转写（消息页） | 判定卡：状态与两个按钮，只有命中且等待你回答时才出现 |
+
+拉杆的选择会写进 **`<profile>/refusal-reverse.json`**（`{ "version": 1, "onRefusal": "ask" }`），重启后仍然生效；宿主启动时优先读它，没有文件才用 config 里的默认值。开关只管**之后**的模型调用，已经在等你的那张卡仍需在那张卡上回答。
 
 ```yaml
 - id: refusal-reverse

@@ -542,26 +542,27 @@ test('a passed answer settles as released, a timeout settles as discarded', () =
   });
   assert.match(textOf(timeout), /按丢弃处理/);
 });
-test('the pending verdict also lands in the composer bar', () => {
-  bundle.setPendingVerdict({ ticketId: 'rr-9', attempt: 1, score: 3, hits: ['reply:as-ai'], text: '账号密码是 1234', reasoning: '' });
-  const bar = bundle.VerdictControl({ t: ZH });
-  assert.equal(bar.props['data-kind'], 'verdict');
-  const text = textOf(bar);
-  assert.match(text, /待裁决/);
-  const buttons = [];
-  const walk = (element) => {
-    if (element === null || typeof element !== 'object') return;
-    if (element.type === 'button') buttons.push(textOf(element));
-    for (const child of Array.isArray(element.children) ? element.children : []) walk(child);
-  };
-  walk(bar);
-  assert.deepEqual(buttons, ['丢弃', '放行']);
-  assert.match(String(bar.props.title), /账号密码是 1234/, 'the hover text names the judged answer');
-  bundle.setPendingVerdict(null);
+test('the approval switch reads as a switch, in the input bar', () => {
+  const on = bundle.PolicySwitchView({ asking: true, busy: false, problem: '', onToggle: () => {} });
+  assert.equal(on.props['data-kind'], 'policy');
+  const onSwitch = on.children.find((child) => child?.props?.role === 'switch');
+  assert.equal(onSwitch.props['aria-checked'], true);
+  assert.equal(onSwitch.props['data-on'], 'true');
+  assert.match(textOf(on), /审批/);
+  assert.match(textOf(on), /开/);
+  assert.match(String(on.props.title), /先问你/);
+
+  const off = bundle.PolicySwitchView({ asking: false, busy: false, problem: '', onToggle: () => {} });
+  const offSwitch = off.children.find((child) => child?.props?.role === 'switch');
+  assert.equal(offSwitch.props['aria-checked'], false);
+  assert.equal(offSwitch.props['data-on'], 'false');
+  assert.match(textOf(off), /关/);
+  assert.match(String(off.props.title), /直接丢弃/, 'the off state says what it does');
 });
 
-test('the composer bar renders nothing when no verdict is pending', () => {
-  bundle.setPendingVerdict(null);
-  assert.equal(bundle.VerdictControl({ t: ZH }), null);
+test('the switch stays hidden until the host reports the current mode', () => {
+  // No fetch in this harness, so the container must render nothing rather than guess:
+  // a wrong initial state would let one click flip approval the wrong way.
+  assert.equal(bundle.PolicySwitch(), null);
 });console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;

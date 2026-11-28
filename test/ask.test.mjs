@@ -19,7 +19,15 @@ import {
   limitsOf,
   normalizeInput,
   validateInput,
+  POLICY_PATH,
+  createPolicyHandler,
+  policyPathOf,
+  readPolicy,
+  writePolicy,
 } from '../lib/refusal-reverse/ask.js';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const LIMITS = { maxExtraRounds: 3, maxContextChars: 40, maxCotChars: 20 };
 
@@ -247,6 +255,49 @@ test('a rounds ticket still validates rounds, not decisions', async () => {
   assert.equal(answer.status, 200, 'rounds default to 0, which is valid: skip');
   assert.equal(answer.payload.rounds, 0);
   ticket.close('test');
+});
+test('the approval switch reads and flips through one route', async () => {
+  let current = 'ask';
+  const handler = createPolicyHandler({
+    read: () => ({ onRefusal: current, refusalAskTimeoutMs: 600000 }),
+    write: (next) => { current = next; return next; },
+  });
+  const call = async (method, headers, body) => {
+    const req = fakeRequest(headers, body ?? '');
+    req.method = method;
+    const res = fakeResponse();
+    handler(req, res);
+    req.send();
+    await new Promise((resolve) => setImmediate(resolve));
+    return { status: res.status, payload: res.body === '' ? undefined : JSON.parse(res.body) };
+  };
+  const read = await call('GET', {});
+  assert.equal(read.status, 200);
+  assert.equal(read.payload.onRefusal, 'ask');
+  assert.equal(read.payload.timeoutMs, 600000, 'the timeout rides along, so the UI can show it');
+  assert.equal((await call('POST', {}, JSON.stringify({ onRefusal: 'discard' }))).status, 403);
+  assert.equal((await call('POST', { [CALLER_HEADER]: '1' }, JSON.stringify({ onRefusal: 'maybe' }))).status, 400);
+  const flipped = await call('POST', { [CALLER_HEADER]: '1' }, JSON.stringify({ onRefusal: 'discard' }));
+  assert.equal(flipped.status, 200);
+  assert.equal(flipped.payload.onRefusal, 'discard');
+  assert.equal(current, 'discard', 'the live policy flipped, so the next call sees it');
+  assert.equal((await call('PUT', { [CALLER_HEADER]: '1' }, '{}')).status, 405);
+  assert.equal(POLICY_PATH, '/refusal-reverse/policy');
+});
+
+test('the switch survives a restart because it is written beside the profile', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rr-policy-'));
+  try {
+    const file = join(dir, 'refusal-reverse.json');
+    assert.equal(readPolicy(file), null, 'no file yet: the configured default wins');
+    assert.equal(writePolicy(file, 'discard'), true);
+    assert.equal(readPolicy(file), 'discard');
+    assert.equal(writePolicy(file, 'ask'), true);
+    assert.equal(readPolicy(file), 'ask');
+    assert.equal(policyPathOf({ get: () => ({ dir }) }), file, 'resolved from the profile dir');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 await Promise.all(pending);
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
