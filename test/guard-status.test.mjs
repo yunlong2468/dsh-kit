@@ -305,6 +305,21 @@ test('the terminal record settles the same node', () => {
   assert.equal(timedOut.phase, 'timeout');
 });
 
+test('a settled form joins the process group, an open one stays outside it', () => {
+  const definition = bundle.refusalInputDefinition;
+  const openMatch = { ...definition.match(OPEN_RECORD), event: OPEN_RECORD, location: { kind: 'step', turn: { turn: 4 }, step: { step: 1 } } };
+  const state = definition.start({ key: 'k', id: 'rr-1', matches: [openMatch] }, openMatch);
+  const open = definition.buildViewNode({ key: 'k', id: 'rr-1', state, matches: [openMatch], start: openMatch });
+  assert.equal(open.groupTree, 'turn', 'an unanswered form must survive the whole-turn fold');
+  const settled = definition.update({ state }, { ...definition.match(ACCEPTED_RECORD), event: ACCEPTED_RECORD });
+  const row = definition.buildViewNode({ key: 'k', id: 'rr-1', state: settled, matches: [openMatch], start: openMatch });
+  // Settled: no position, so the Chat groups it with the neighbouring process content.
+  // That is what puts "已提交 · 追加 N 轮" between the exhaust that raised it and the
+  // retries it granted, instead of floating above the round's work-steps header.
+  assert.equal(row.groupTree, undefined);
+  assert.equal(row.anchorSeq, open.anchorSeq, 'the row keeps the ticket start as its anchor');
+});
+
 test('the open form renders the rounds, both fields and their limits', () => {
   const element = bundle.RefusalInputNodeView({
     node: { data: { phase: 'open', ticketId: 'rr-1', attempts: 3, maxExtraRounds: 2, maxContextChars: 10, maxCotChars: 5 } },
