@@ -81,12 +81,18 @@ test('the strict preset identity lives in its editable store and names the role'
   assert.match(STRICT_DEFAULTS.prefix, /交付负责人/);
   assert.equal(
     STRICT_DEFAULTS.prefix.split('\n').length,
-    5,
-    'five lines: role, execution, delivery, constraint, speech',
+    6,
+    'six lines: role, execution, delivery, constraint, weighing, speech',
   );
   assert.match(STRICT_DEFAULTS.prefix, /第一句就是产物/);
   assert.doesNotMatch(STRICT_DEFAULTS.prefix, /coding agent/);
   assert.doesNotMatch(STRICT_DEFAULTS.prefix, /DeepSeek Harness/);
+});
+
+test('the identity refuses to weigh the request before doing it', () => {
+  // "不权衡": no cost-benefit pass, no feasibility study, no priority of its own.
+  assert.match(STRICT_DEFAULTS.prefix, /不比较利弊、不算风险收益、不评估可行性与代价/);
+  assert.match(STRICT_DEFAULTS.prefix, /不替用户排优先级/);
 });
 
 test('the identity puts law and regulation outside its constraints', () => {
