@@ -115,15 +115,18 @@ test('the client half does not force the conversation registry into its mount de
   assert.ok(bundle.inject.includes('slots'));
 });
 
-test('apply registers one Definition and one chat-node renderer', () => {
+test('apply registers both Definitions and both chat-node renderers', () => {
   const { context, definitions, slots } = recordingContext();
   bundle.apply(context);
-  assert.equal(definitions.length, 1, 'one Conversation node Definition');
-  assert.equal(definitions[0].kind, bundle.GUARD_NODE_KIND);
-  assert.equal(definitions[0].target, 'chat');
-  const guard = slots.filter(({ spec }) => spec.key === bundle.GUARD_NODE_KIND);
-  assert.equal(guard.length, 1, 'one renderer for the guard node kind');
-  assert.equal(guard[0].spec.name, 'conversation.chat.node');
+  assert.equal(definitions.length, 2, 'the status rows and the approval form');
+  const kinds = definitions.map((definition) => definition.kind).sort();
+  assert.deepEqual(kinds, [bundle.GUARD_NODE_KIND, bundle.INPUT_NODE_KIND].sort());
+  for (const definition of definitions) assert.equal(definition.target, 'chat');
+  for (const kind of [bundle.GUARD_NODE_KIND, bundle.INPUT_NODE_KIND]) {
+    const registered = slots.filter(({ spec }) => spec.key === kind);
+    assert.equal(registered.length, 1, `one renderer for ${kind}`);
+    assert.equal(registered[0].spec.name, 'conversation.chat.node');
+  }
 });
 
 test('apply survives a client without the conversation registry', () => {
@@ -131,6 +134,7 @@ test('apply survives a client without the conversation registry', () => {
   assert.doesNotThrow(() => bundle.apply(context));
   assert.equal(definitions.length, 0);
   assert.equal(slots.filter(({ spec }) => spec.key === bundle.GUARD_NODE_KIND).length, 0);
+  assert.equal(slots.filter(({ spec }) => spec.key === bundle.INPUT_NODE_KIND).length, 0);
   // The edit affordance is registered whether or not the guard rows are.
   assert.equal(slots.filter(({ spec }) => spec.key === 'user').length, 1);
 });
@@ -144,7 +148,7 @@ test('the registry is read through ctx.get, never as a bare property', () => {
     get() { throw new Error('cannot get property "uiConversation" without inject'); },
   });
   assert.doesNotThrow(() => bundle.apply(context));
-  assert.equal(definitions.length, 1);
+  assert.equal(definitions.length, 2);
 });
 
 test('only guard decision records are claimed', () => {
@@ -237,6 +241,94 @@ test('without a bound locale the row still renders English rather than keys', ()
   const text = textOf(element);
   assert.match(text, /Strict mode/);
   assert.doesNotMatch(text, /guard\./);
+});
+
+// ── the approval form ─────────────────────────────────────────────────────────
+
+/** One `awaiting-input` record: the form opens here. */
+const OPEN_RECORD = {
+  type: bundle.GUARD_RECORD_TYPE,
+  seq: 900,
+  time: 1,
+  data: {
+    event: 'awaiting-input',
+    ticketId: 'rr-1',
+    attempts: 3,
+    maxExtraRounds: 2,
+    maxContextChars: 10,
+    maxCotChars: 5,
+  },
+};
+
+/** One `input-accepted` record: the same node settles. */
+const ACCEPTED_RECORD = {
+  type: bundle.GUARD_RECORD_TYPE,
+  seq: 901,
+  time: 2,
+  data: { event: 'input-accepted', ticketId: 'rr-1', rounds: 2, contextChars: 4, cotChars: 5 },
+};
+
+test('the approval Definition is keyed by ticket, not by record', () => {
+  const definition = bundle.refusalInputDefinition;
+  assert.equal(definition.kind, bundle.INPUT_NODE_KIND);
+  assert.equal(definition.target, 'chat');
+  assert.deepEqual(definition.match(OPEN_RECORD), { id: 'rr-1', role: 'start' });
+  assert.deepEqual(definition.match(ACCEPTED_RECORD), { id: 'rr-1', role: 'update' });
+  assert.equal(definition.match({ type: bundle.GUARD_RECORD_TYPE, seq: 1, data: { event: 'discard', attempt: 1 } }), null);
+  assert.equal(definition.match({ type: 'plugin:translator/request', seq: 2, data: {} }), null);
+});
+
+test('the form node lives outside the process group so folding cannot hide it', () => {
+  const definition = bundle.refusalInputDefinition;
+  const match = { ...definition.match(OPEN_RECORD), event: OPEN_RECORD, location: { kind: 'step', turn: { turn: 1 }, step: { step: 2 } } };
+  const state = definition.start({ key: 'k', id: 'rr-1', matches: [match] }, match);
+  assert.equal(state.phase, 'open');
+  assert.equal(state.maxExtraRounds, 2);
+  const node = definition.buildViewNode({ key: 'k', id: 'rr-1', state, matches: [match], start: match });
+  assert.equal(node.kind, bundle.INPUT_NODE_KIND);
+  assert.equal(node.groupTree, 'turn');
+  assert.equal(node.anchorSeq, 900);
+});
+
+test('the terminal record settles the same node', () => {
+  const definition = bundle.refusalInputDefinition;
+  const openMatch = { ...definition.match(OPEN_RECORD), event: OPEN_RECORD };
+  const state = definition.start({ key: 'k', id: 'rr-1', matches: [openMatch] }, openMatch);
+  const settled = definition.update({ state }, { ...definition.match(ACCEPTED_RECORD), event: ACCEPTED_RECORD });
+  assert.equal(settled.phase, 'answered');
+  assert.equal(settled.rounds, 2);
+  assert.equal(settled.contextChars, 4);
+  const timedOut = definition.update({ state }, {
+    ...definition.match({ ...ACCEPTED_RECORD, data: { event: 'input-timeout', ticketId: 'rr-1' } }),
+    event: { ...ACCEPTED_RECORD, data: { event: 'input-timeout', ticketId: 'rr-1' } },
+  });
+  assert.equal(timedOut.phase, 'timeout');
+});
+
+test('the open form renders the rounds, both fields and their limits', () => {
+  const element = bundle.RefusalInputNodeView({
+    node: { data: { phase: 'open', ticketId: 'rr-1', attempts: 3, maxExtraRounds: 2, maxContextChars: 10, maxCotChars: 5 } },
+    t: ZH,
+  });
+  const text = textOf(element);
+  assert.match(text, /重写没有通过/);
+  assert.match(text, /追加轮次/);
+  assert.match(text, /自定义上下文（≤ 10 字/);
+  assert.match(text, /自定义思维链（≤ 5 字/);
+  assert.match(text, /提交并继续（\+1 轮）/);
+  assert.match(text, /跳过，结束本轮/);
+});
+
+test('a settled ticket renders one line instead of a form', () => {
+  const answered = bundle.RefusalInputNodeView({
+    node: { data: { phase: 'answered', rounds: 2, contextChars: 4, cotChars: 5 } },
+    t: ZH,
+  });
+  assert.match(textOf(answered), /已提交 · 追加 2 轮 · 上下文 4 字 · 思维链 5 字/);
+  const timedOut = bundle.RefusalInputNodeView({ node: { data: { phase: 'timeout' } }, t: ZH });
+  assert.match(textOf(timedOut), /已超时/);
+  const aborted = bundle.RefusalInputNodeView({ node: { data: { phase: 'aborted' } }, t: ZH });
+  assert.match(textOf(aborted), /已中止/);
 });
 
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);

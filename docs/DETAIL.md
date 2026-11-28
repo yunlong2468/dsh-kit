@@ -96,3 +96,55 @@ node bin/kit-repair.mjs safe-mode-on  # 套件把 DSH 拖到起不来时：从 p
 DSH 还活着的时候也可以直接走 HTTP：`GET /dsh-repair/health`、`POST /dsh-repair/run`（`{"action":"diagnose"}`，需头 `x-dsh-repair: 1`）。改完套件的文件后先跑一次 `diagnose`：`problems` 非空就别提交。
 
 界面上不用记命令：右下角常驻一个 **⇧ 修复** 药丸（`@local/dsh-repair` 的面板），里面是「诊断 / 去 BOM / 丢弃改动 / 备份 / 备份历史 / 套件启用拉杆」。备份含套件整棵树与 profile 的 package.json 与 patch，还原前会自动先备份当前状态；状态灯直接告诉你套件现在是否健康。
+
+## 用尽之后：审批表单（追加轮次 / 自定义上下文 / 自定义思维链）
+
+自动重写用完时不再只发一句「已拦下」。`onExhausted` 默认改成 `ask`：守卫在那一轮的工作步骤里放一张表单，把模型调用挂住等你决定。
+
+```
+严格指令 · 重写没有通过（第 3 次）                          你决定怎么继续
+追加轮次      [1] [2] [3]
+自定义上下文（≤ 4000 字，可空）  [                               ]
+自定义思维链（≤ 2000 字，可空）  [                               ]
+                                            [提交并继续（+2 轮）] [跳过，结束本轮]
+```
+
+- **全部手输**：上下文与思维链都是你打的字，逐字使用，没有任何模板或预设文案；留空就不注入、不替换。
+- **追加轮次**：只作用于这一次模型调用（`budget = 当前 attempt + 你选的轮数`），不改进会话配置；trace 与记录里都留痕。
+- **提交后**：上下文按配置的角色（默认 `system`）逐条注入；思维链替换请求里 assistant 轮的 `{type:'reasoning'}` 块（`forgeReasoning` 自动提到 `all`），文本、工具调用、附件不动。
+- **超时 / 中止 / 跳过**：`askTimeoutMs`（默认 120000）到点、或用户点了停止、或选「跳过」→ 回落到原来的 notice 文案；表单行显示「已超时 / 已中止」。
+- **每轮最多弹一次**（`askRounds`）；第二次用尽直接 notice。
+- **原生问答面不适用**：`ctx.userQuestions` 的卡片由「工具调用 + 结果」投影派生，守卫在 `llm/stream` 里发问没有工具调用，前端不会出卡片；所以表单由套件自己的客户端半边渲染。
+
+它走的两条通道：
+
+| 方向 | 通道 |
+|---|---|
+| 宿主 → 界面 | 会话记录 `plugin:dsh-kit/refusal-reverse`，`event` 为 `awaiting-input` / `input-accepted` / `input-timeout` / `input-aborted`，行由 `refusal-input` 渲染器画（`groupTree: 'turn'`，整轮折叠也不隐藏） |
+| 界面 → 宿主 | `POST /refusal-reverse/input`（头 `x-refusal-reverse: 1`），200 / 400 超限 / 404 未知票据 / 409 已结算 |
+
+请求侧的落点（`correctiveMessages` / `prefillMessages` 的 `options`）：
+
+| 分支 | 注入位置 | 伪造目标 |
+|---|---|---|
+| attempt 1（全历史） | 前导 systems 之后、`correction` system 之前 | 出站数组里的 assistant 轮（`last` / `all`） |
+| refusal ≥2 | `OVERRIDE_TEXT` system 之前 | 无 assistant 轮；`retryHistory: 'keep'` 时才有 |
+| continuation ≥2 | 同上 | 同上 |
+| prefill | 前导 systems 之后、用户消息之前 | 无（assistant 必须末位） |
+
+配置（新键的默认值即上线行为）：
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `onExhausted` | `ask` | `ask` 表单 / `notice` 旧行为 / `empty` 直接空 |
+| `askTimeoutMs` | 120000 | 表单挂住模型调用的上限 |
+| `askRounds` | 1 | 每轮最多弹几次 |
+| `maxExtraRounds` | 3 | 追加轮次上限 |
+| `maxContextChars` / `maxCotChars` | 4000 / 2000 | 两个输入框的上限 |
+| `injectContext` / `injectWhere` | `[]` / `system` | 静态注入（表单输入追加在后） |
+| `forgeReasoning` / `forgedReasoning` | `off` / `''` | 静态伪造；没有文本就不伪造 |
+| `forgeAddMissing` | false | 末条 assistant 没有思维块时补一个 |
+| `retryHistory` | `drop` | `keep` 让第 2、3 次也带 assistant 历史 |
+| `tracePayloads` | false | trace 里追加 `injected / forged / forgedChars / retryHistory` |
+
+回退：把 `onExhausted` 设回 `notice`，并把 `forgeReasoning` 留 `off`，行为完全回到旧版。

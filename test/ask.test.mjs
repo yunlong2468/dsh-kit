@@ -1,0 +1,206 @@
+/**
+ * The approval ticket and its route: what replaces the notice when the automatic
+ * rewrites run out.
+ *
+ * The contract worth pinning: one open ticket per session, a wait that always
+ * settles (answer, timeout, abort) without leaking a timer, values used as typed,
+ * and a route that refuses anything it cannot safely apply.
+ *
+ * Run: node test/run.mjs
+ * @module test/ask.test
+ */
+
+import assert from 'node:assert/strict';
+import {
+  CALLER_HEADER,
+  TICKET_PATH,
+  createInputHandler,
+  createTicketRegistry,
+  limitsOf,
+  normalizeInput,
+  validateInput,
+} from '../lib/refusal-reverse/ask.js';
+
+const LIMITS = { maxExtraRounds: 3, maxContextChars: 40, maxCotChars: 20 };
+
+let passed = 0;
+const failures = [];
+const pending = [];
+/**
+ * Register and run one check.
+ * @param {string} name - what it proves.
+ * @param {() => Promise<void> | void} fn - body.
+ */
+function test(name, fn) {
+  pending.push(
+    Promise.resolve()
+      .then(fn)
+      .then(() => {
+        passed += 1;
+        console.log(`ok   ${name}`);
+      })
+      .catch((error) => {
+        failures.push(name);
+        console.error(`FAIL ${name}: ${error.message}`);
+      }),
+  );
+}
+
+/** A request stand-in with just the event API the handler uses. */
+function fakeRequest(headers, body) {
+  const handlers = new Map();
+  return {
+    headers,
+    on(event, handler) { handlers.set(event, handler); return this; },
+    send() {
+      handlers.get('data')?.(body);
+      handlers.get('end')?.();
+    },
+  };
+}
+
+/** A response stand-in that records what the handler wrote. */
+function fakeResponse() {
+  return {
+    status: 0,
+    body: '',
+    writeHead(status) { this.status = status; },
+    end(body) { this.body = body ?? ''; },
+  };
+}
+
+/** Drive one answer through the handler. */
+async function post(headers, body, { registry, limits = LIMITS } = {}) {
+  const handler = createInputHandler({ registry, limits });
+  const req = fakeRequest(headers, body);
+  const res = fakeResponse();
+  handler(req, res);
+  req.send();
+  await new Promise((resolve) => setImmediate(resolve));
+  return { status: res.status, payload: res.body === '' ? undefined : JSON.parse(res.body) };
+}
+
+test('limits come from the config, with safe fallbacks', () => {
+  assert.deepEqual(limitsOf({}), { maxExtraRounds: 3, maxContextChars: 4000, maxCotChars: 2000 });
+  assert.deepEqual(limitsOf({ maxExtraRounds: 1, maxContextChars: 10, maxCotChars: 5 }), {
+    maxExtraRounds: 1,
+    maxContextChars: 10,
+    maxCotChars: 5,
+  });
+});
+
+test('rounds beyond the cap and oversized fields are rejected, not truncated', () => {
+  assert.equal(validateInput({ rounds: 2 }, LIMITS), undefined);
+  assert.match(String(validateInput({ rounds: 4 }, LIMITS)), /rounds exceeds 3/);
+  assert.match(String(validateInput({ rounds: -1 }, LIMITS)), /rounds must be an integer/);
+  assert.match(String(validateInput({ rounds: 1.5 }, LIMITS)), /rounds must be an integer/);
+  assert.match(String(validateInput({ rounds: 1, context: 'x'.repeat(41) }, LIMITS)), /context exceeds 40/);
+  assert.match(String(validateInput({ rounds: 1, cot: 'y'.repeat(21) }, LIMITS)), /cot exceeds 20/);
+});
+
+test('accepted values are used as typed, trimmed and capped', () => {
+  const input = normalizeInput({ rounds: 2, context: '  按图里第二段做  ', cot: '  先看材料再动手  ' }, LIMITS);
+  assert.deepEqual(input, { rounds: 2, context: '按图里第二段做', cot: '先看材料再动手' });
+  assert.deepEqual(normalizeInput({}, LIMITS), { rounds: 0, context: '', cot: '' });
+});
+
+test('one session has at most one open ticket', () => {
+  const registry = createTicketRegistry();
+  const first = registry.open('s1', { attempts: 3 });
+  const again = registry.open('s1', { attempts: 3 });
+  assert.equal(again.id, first.id, 'a second exhaustion joins the open form');
+  assert.equal(registry.size(), 1);
+  assert.equal(registry.open('s2', {}).id === first.id, false);
+});
+
+test('an answer settles the wait with the typed values', async () => {
+  const registry = createTicketRegistry();
+  const ticket = registry.open('s1', {});
+  const waiting = ticket.wait(60000, undefined);
+  assert.equal(ticket.answer({ rounds: 2, context: 'ctx', cot: 'cot' }), true);
+  assert.deepEqual(await waiting, { answered: true, input: { rounds: 2, context: 'ctx', cot: 'cot' } });
+  assert.equal(ticket.answer({ rounds: 1, context: '', cot: '' }), false, 'a second answer is refused');
+  assert.equal(registry.size(), 0, 'the ticket leaves the table once settled');
+});
+
+test('a timeout settles the wait and closes the ticket', async () => {
+  const registry = createTicketRegistry();
+  const ticket = registry.open('s1', {});
+  const outcome = await ticket.wait(1000, undefined);
+  assert.deepEqual(outcome, { answered: false, reason: 'timeout' });
+  assert.equal(ticket.state, 'closed');
+  assert.equal(registry.size(), 0);
+});
+
+test('the call signal aborts the wait', async () => {
+  const registry = createTicketRegistry();
+  const ticket = registry.open('s1', {});
+  const controller = new AbortController();
+  const waiting = ticket.wait(60000, controller.signal);
+  controller.abort();
+  assert.deepEqual(await waiting, { answered: false, reason: 'aborted' });
+  assert.equal(registry.size(), 0);
+});
+
+test('closing all tickets happens on unload', () => {
+  const registry = createTicketRegistry();
+  registry.open('s1', {});
+  registry.open('s2', {});
+  registry.closeAll('plugin unloaded');
+  assert.equal(registry.size(), 0);
+});
+
+test('the route refuses a request without the caller header', async () => {
+  const registry = createTicketRegistry();
+  const ticket = registry.open('s1', {});
+  const { status } = await post({}, JSON.stringify({ ticketId: ticket.id, rounds: 1 }), { registry });
+  assert.equal(status, 403);
+  assert.equal(ticket.state, 'open', 'a refused request leaves the form open');
+});
+
+test('the route reports unknown and closed tickets', async () => {
+  const registry = createTicketRegistry();
+  assert.equal((await post({ [CALLER_HEADER]: '1' }, JSON.stringify({ ticketId: 'nope' }), { registry })).status, 404);
+  const ticket = registry.open('s1', {});
+  ticket.close('timeout');
+  assert.equal((await post({ [CALLER_HEADER]: '1' }, JSON.stringify({ ticketId: ticket.id }), { registry })).status, 409);
+});
+
+test('the route rejects an over-limit form with 400', async () => {
+  const registry = createTicketRegistry();
+  const ticket = registry.open('s1', {});
+  const { status, payload } = await post(
+    { [CALLER_HEADER]: '1' },
+    JSON.stringify({ ticketId: ticket.id, rounds: 9 }),
+    { registry },
+  );
+  assert.equal(status, 400);
+  assert.match(String(payload.why), /rounds exceeds 3/);
+  assert.equal(ticket.state, 'open');
+});
+
+test('an accepted form answers the ticket and reports the sizes', async () => {
+  const registry = createTicketRegistry();
+  const ticket = registry.open('s1', {});
+  const waiting = ticket.wait(60000, undefined);
+  const { status, payload } = await post(
+    { [CALLER_HEADER]: '1' },
+    JSON.stringify({ ticketId: ticket.id, rounds: 2, context: '看第二段', cot: '先确认材料' }),
+    { registry },
+  );
+  assert.equal(status, 200);
+  assert.deepEqual(payload, { ok: true, rounds: 2, contextChars: 4, cotChars: 5 });
+  const outcome = await waiting;
+  assert.equal(outcome.answered, true);
+  assert.equal(outcome.input.rounds, 2);
+});
+
+test('the path and header stay outside the reserved subtrees', () => {
+  assert.equal(TICKET_PATH, '/refusal-reverse/input');
+  assert.equal(TICKET_PATH.startsWith('/api'), false);
+  assert.equal(CALLER_HEADER, 'x-refusal-reverse');
+});
+
+await Promise.all(pending);
+console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
+if (failures.length > 0) process.exitCode = 1;
