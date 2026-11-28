@@ -605,5 +605,19 @@ test('stop sequences parse from the comma field, keeping literal escapes', () =>
   assert.deepEqual(bundle.parseStops('\\n'), ['\n'], 'a typed \\n becomes a real newline');
   assert.deepEqual(bundle.parseStops(''), []);
 });
+test('a prefix save carries the approval mode, so it works against either host', () => {
+  // The first route shape accepted only `onRefusal`; sending just the prefix fields got
+  // "onRefusal must be ask or discard" and the save was rejected.
+  assert.deepEqual(
+    bundle.policyPatchWithMode('ask', { prefixText: '```cpp\n', prefixStop: ['```'] }),
+    { onRefusal: 'ask', prefixText: '```cpp\n', prefixStop: ['```'] },
+  );
+  assert.deepEqual(
+    bundle.policyPatchWithMode(null, { prefixText: '' }),
+    { prefixText: '' },
+    'unknown mode adds nothing: the new host merges a subset',
+  );
+  assert.deepEqual(bundle.policyPatchWithMode('discard', {}), { onRefusal: 'discard' });
+});
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
