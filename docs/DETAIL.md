@@ -1,4 +1,4 @@
-﻿# 严格指令套件
+# 严格指令套件
 
 一个包，六件事：
 
@@ -19,7 +19,7 @@
 
 - `ctx.uiConversation.events.register(...)` 注册一个 Conversation node Definition（kind `refusal-guard`），一条记录一个节点，节点 id 用记录自己的 `seq`，日志重放能得到同样的行。
 - 该 Definition 不声明 `groupTree`，按 Chat 的分组规则，这种节点会并进相邻的过程内容——也就是「工作步骤」那个组。
-- `conversation.chat.node` 槽位上用同一个 key 注册渲染器，画出这一行：状态圆点 + 「严格指令」+ 说明，`title` 里带命中的判据名。
+- `conversation.chat.node` 槽位上用同一个 key 注册渲染器，画出这一行：状态圆点 + 「严格指令」+ 说明。
 
 三行的文案：
 
@@ -28,6 +28,10 @@
 | `discard` | 第 N 次被判为拒答，已丢弃重写 | 警告色 |
 | `delivered` | 第 N 次重写已交付（改写 / 续写 / 预填） | 成功色 |
 | `exhausted` | N 次仍被判为拒答，已停止 | 错误色 |
+
+**每一行都可以展开**（点击，或聚焦后按 Enter / 空格）：行下给出判定、次数、判据类型、置信分、改写策略、命中的全部判据，以及被丢弃的那条回答**全文**（`statusTextChars`，默认 4000 字；整段铺满面板并带自己的滚动条，不挤成一列）。旧记录只有 `opener`（前 60 字）时退化为该片段并标一个省略号，不会显示成完整文本。
+
+这些记录是 log-only（`ignorable`）：**只有浏览器渲染**，模型永远读不到，展开与否都不影响模型输入。
 
 关掉这些行：在 `refusal-reverse` 行的 config 里设 `statusRecords: false`。守卫照常工作，只是不再留痕。
 

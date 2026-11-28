@@ -402,14 +402,28 @@ test('expanding a decision lists what the refusee actually decided', () => {
     data: { event: 'discard', attempt: 3, kind: 'refusal', score: 0.9, hits: ['a', 'b'], opener: '抱歉，我无法' },
   });
   const lines = bundle.guardDetailLines(state, ZH);
-  const labels = lines.map(([label]) => label);
-  assert.deepEqual(labels, ['判定', '次数', '判据类型', '置信分', '命中判据', '被丢弃内容开头']);
-  const byLabel = new Map(lines);
+  assert.deepEqual(lines.map((line) => line.label), ['判定', '次数', '判据类型', '置信分', '命中判据', '被丢弃的回答全文']);
+  const byLabel = new Map(lines.map((line) => [line.label, line.value]));
   assert.equal(byLabel.get('判定'), '已丢弃');
   assert.equal(byLabel.get('次数'), '3');
   assert.equal(byLabel.get('置信分'), '0.90');
   assert.equal(byLabel.get('命中判据'), 'a · b');
-  assert.equal(byLabel.get('被丢弃内容开头'), '抱歉，我无法');
+  // Only the 60-character opener survived in that record, so it says so.
+  assert.equal(byLabel.get('被丢弃的回答全文'), '抱歉，我无法…');
+});
+
+test('a record that kept the answer shows all of it, on its own row', () => {
+  const body = `第一段：这是被打回的回答。\n第二段：${'补'.repeat(1200)}`;
+  const state = bundle.guardStateOf({
+    type: 'plugin:dsh-kit/refusal-reverse',
+    seq: 45,
+    data: { event: 'discard', attempt: 1, kind: 'refusal', score: 3, hits: ['reply:insufficient-depth'], opener: '第一段', text: body },
+  });
+  assert.equal(state.body, body);
+  const lines = bundle.guardDetailLines(state, ZH);
+  const textLine = lines.find((line) => line.label === '被丢弃的回答全文');
+  assert.equal(textLine.value, body, 'the whole answer, not a teaser');
+  assert.equal(textLine.wide, true, 'it spans the panel instead of a column');
 });
 
 test('a sparse record discloses only what it carries', () => {
@@ -419,9 +433,9 @@ test('a sparse record discloses only what it carries', () => {
     data: { event: 'exhausted', attempts: 6 },
   });
   const lines = bundle.guardDetailLines(state, ZH);
-  assert.deepEqual(lines.map(([label]) => label), ['判定', '次数']);
-  assert.equal(lines[0][1], '已停止');
-  assert.equal(lines[1][1], '6');
+  assert.deepEqual(lines.map((line) => line.label), ['判定', '次数']);
+  assert.equal(lines[0].value, '已停止');
+  assert.equal(lines[1].value, '6');
 });
 
 test('the row is an operable disclosure and stays collapsed by default', () => {
