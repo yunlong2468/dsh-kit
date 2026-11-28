@@ -57,6 +57,27 @@
 
 关掉这些行：在 `refusal-reverse` 行的 config 里设 `statusRecords: false`。守卫照常工作，只是不再留痕。
 
+### 丢弃还是放行：由你决定（1.13.0）
+
+判定命中后不再直接丢弃。默认走审批（`onRefusal: 'ask'`）：那一轮里出现一张卡，**卡片上就是被判的那段正文**（正文为空时给思维链）加上置信分与命中的判据，两个按钮：
+
+| 选择 | 结果 |
+|---|---|
+| 丢弃并重写 | 取消这次输出，带纠正指令重发（旧行为） |
+| 放行这次输出 | 把已经缓冲的文字原样放出去，本模型调用之后不再判定 |
+
+`600` 秒内不选就按「丢弃并重写」处理（`refusalAskTimeoutMs`，毫秒，可改）。判定卡只写一条 log-only 记录（`awaiting-verdict` → `verdict-decided` / `verdict-timeout` / `verdict-aborted`），模型读不到。
+
+```yaml
+- id: refusal-reverse
+  config:
+    onRefusal: ask              # ask（默认）| discard：discard = 回到自动丢弃，不问
+    refusalAskTimeoutMs: 600000 # 审批等待上限，默认 600 秒
+    refusalAskPreviewChars: 2000# 卡片里显示的正文上限
+```
+
+改回全自动：`onRefusal: discard`。
+
 改完这一半要**刷新页面**才生效：客户端 bundle 在页面加载时注入，宿主不会为了一个链接包的改动重建它。
 
 ## 重写时保留图片与文件

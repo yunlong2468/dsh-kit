@@ -496,5 +496,51 @@ test('the row is an operable disclosure and stays collapsed by default', () => {
   assert.equal(element.children[1], null, 'no detail rendered until opened');
 });
 
+test('a judged answer asks the person before it is thrown away', () => {
+  const row = bundle.RefusalInputNodeView({
+    node: {
+      data: {
+        phase: 'open',
+        kind: 'verdict',
+        ticketId: 'rr-1',
+        attempt: 2,
+        score: 3,
+        hits: ['reply:as-ai'],
+        text: '界面入口已经做好，右下角常驻一颗修复药丸。',
+        reasoning: '',
+        timeoutMs: 600000,
+      },
+    },
+    t: ZH,
+  });
+  assert.equal(row.props['data-kind'], 'verdict');
+  const text = textOf(row);
+  assert.match(text, /这次输出被判为拒答/);
+  assert.match(text, /600 秒内不选就丢弃并重写/);
+  assert.match(text, /置信分 3\.00/);
+  assert.match(text, /reply:as-ai/);
+  assert.match(text, /界面入口已经做好/, 'the person sees the judged text');
+  const buttons = [];
+  const walk = (element) => {
+    if (element === null || typeof element !== 'object') return;
+    if (element.type === 'button') buttons.push(element);
+    for (const child of Array.isArray(element.children) ? element.children : []) walk(child);
+  };
+  walk(row);
+  assert.deepEqual(buttons.map((button) => textOf(button)), ['丢弃并重写', '放行这次输出']);
+});
+
+test('a passed answer settles as released, a timeout settles as discarded', () => {
+  const passed = bundle.RefusalInputNodeView({
+    node: { data: { phase: 'decided', kind: 'verdict', ticketId: 'rr-2', decision: 'pass' } },
+    t: ZH,
+  });
+  assert.match(textOf(passed), /已放行这次输出/);
+  const timeout = bundle.RefusalInputNodeView({
+    node: { data: { phase: 'timeout', kind: 'verdict', ticketId: 'rr-3' } },
+    t: ZH,
+  });
+  assert.match(textOf(timeout), /按丢弃处理/);
+});
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;

@@ -201,6 +201,53 @@ test('the path and header stay outside the reserved subtrees', () => {
   assert.equal(CALLER_HEADER, 'x-refusal-reverse');
 });
 
+test('a verdict ticket accepts only the two decisions', () => {
+  assert.equal(validateInput({ decision: 'pass' }, LIMITS, 'verdict'), undefined);
+  assert.equal(validateInput({ decision: 'discard' }, LIMITS, 'verdict'), undefined);
+  assert.match(String(validateInput({ decision: 'maybe' }, LIMITS, 'verdict')), /decision must be/);
+  assert.match(String(validateInput({ rounds: 1 }, LIMITS, 'verdict')), /decision must be/);
+});
+
+test('a verdict ticket normalizes to a decision and ignores the round fields', () => {
+  assert.deepEqual(normalizeInput({ decision: 'pass', rounds: 3 }, LIMITS, 'verdict'), {
+    rounds: 0,
+    context: '',
+    cot: '',
+    decision: 'pass',
+  });
+  assert.equal(normalizeInput({ decision: 'discard' }, LIMITS, 'verdict').decision, 'discard');
+});
+
+test('the route reads the ticket kind, so a verdict answer lands as a decision', async () => {
+  const registry = createTicketRegistry();
+  const ticket = registry.open('s-verdict', { kind: 'verdict', attempt: 1, score: 3, hits: ['reply:as-ai'] });
+  const waiting = ticket.wait(5000);
+  const answer = await post({ [CALLER_HEADER]: '1' }, JSON.stringify({ ticketId: ticket.id, decision: 'pass' }), { registry });
+  assert.equal(answer.status, 200);
+  assert.equal(answer.payload.decision, 'pass');
+  const outcome = await waiting;
+  assert.equal(outcome.answered, true);
+  assert.equal(outcome.input.decision, 'pass');
+});
+
+test('a verdict answer that names no decision is refused and the ticket stays open', async () => {
+  const registry = createTicketRegistry();
+  const ticket = registry.open('s-verdict-2', { kind: 'verdict' });
+  const answer = await post({ [CALLER_HEADER]: '1' }, JSON.stringify({ ticketId: ticket.id }), { registry });
+  assert.equal(answer.status, 400);
+  assert.match(String(answer.payload.why), /decision must be/);
+  assert.equal(ticket.state, 'open');
+  ticket.close('test');
+});
+
+test('a rounds ticket still validates rounds, not decisions', async () => {
+  const registry = createTicketRegistry();
+  const ticket = registry.open('s-rounds', { kind: 'rounds' });
+  const answer = await post({ [CALLER_HEADER]: '1' }, JSON.stringify({ ticketId: ticket.id, decision: 'pass' }), { registry });
+  assert.equal(answer.status, 200, 'rounds default to 0, which is valid: skip');
+  assert.equal(answer.payload.rounds, 0);
+  ticket.close('test');
+});
 await Promise.all(pending);
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
