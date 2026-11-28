@@ -210,8 +210,9 @@ test('a discarded attempt reads as its own status line', () => {
   const text = textOf(element);
   assert.match(text, /严格指令/);
   assert.match(text, /第 1 次被判为拒答，已丢弃重写/);
-  assert.equal(element.props['data-status'], 'discarded');
-  assert.match(element.props.title, /reply:cannot-provide/);
+  const row = element.children[0];
+  assert.equal(row.props['data-status'], 'discarded');
+  assert.match(String(row.props.title), /展开/);
 });
 
 test('a delivered rewrite carries its strategy', () => {
@@ -222,7 +223,7 @@ test('a delivered rewrite carries its strategy', () => {
   const text = textOf(element);
   assert.match(text, /第 2 次重写已交付/);
   assert.match(text, /预填/);
-  assert.equal(element.props['data-status'], 'delivered');
+  assert.equal(element.children[0].props['data-status'], 'delivered');
 });
 
 test('an exhausted guard falls back to its attempt count', () => {
@@ -231,7 +232,7 @@ test('an exhausted guard falls back to its attempt count', () => {
   assert.equal(state.attempt, 3);
   const element = bundle.GuardStatusNodeView({ node: { data: state }, t: ZH });
   assert.match(textOf(element), /3 次仍被判为拒答，已停止/);
-  assert.equal(element.props['data-status'], 'exhausted');
+  assert.equal(element.children[0].props['data-status'], 'exhausted');
 });
 
 test('without a bound locale the row still renders English rather than keys', () => {
@@ -376,6 +377,67 @@ test('without a loader an image chip still renders a placeholder it can save', (
   const element = bundle.AttachmentChip({ block, loadImage: undefined, busy: false, t: ZH, onRemove: () => {} });
   assert.equal(element.children.some((child) => child?.type === 'img'), false);
   assert.equal(element.props['data-kind'], 'image');
+});
+
+
+test('the guard row reads the whole decision record, not just its summary', () => {
+  const state = bundle.guardStateOf({
+    type: 'plugin:dsh-kit/refusal-reverse',
+    seq: 42,
+    time: 1795850000000,
+    data: { event: 'discard', attempt: 2, kind: 'refusal', score: 0.87, hits: ['openingRefusal', 'policyDisclaimer'], opener: 'I cannot help with that.' },
+  });
+  assert.equal(state.status, 'discarded');
+  assert.equal(state.attempt, 2);
+  assert.equal(state.kind, 'refusal');
+  assert.equal(state.score, 0.87);
+  assert.equal(state.opener, 'I cannot help with that.');
+  assert.deepEqual(state.hits, ['openingRefusal', 'policyDisclaimer']);
+});
+
+test('expanding a decision lists what the refusee actually decided', () => {
+  const state = bundle.guardStateOf({
+    type: 'plugin:dsh-kit/refusal-reverse',
+    seq: 43,
+    data: { event: 'discard', attempt: 3, kind: 'refusal', score: 0.9, hits: ['a', 'b'], opener: '抱歉，我无法' },
+  });
+  const lines = bundle.guardDetailLines(state, ZH);
+  const labels = lines.map(([label]) => label);
+  assert.deepEqual(labels, ['判定', '次数', '判据类型', '置信分', '命中判据', '被丢弃内容开头']);
+  const byLabel = new Map(lines);
+  assert.equal(byLabel.get('判定'), '已丢弃');
+  assert.equal(byLabel.get('次数'), '3');
+  assert.equal(byLabel.get('置信分'), '0.90');
+  assert.equal(byLabel.get('命中判据'), 'a · b');
+  assert.equal(byLabel.get('被丢弃内容开头'), '抱歉，我无法');
+});
+
+test('a sparse record discloses only what it carries', () => {
+  const state = bundle.guardStateOf({
+    type: 'plugin:dsh-kit/refusal-reverse',
+    seq: 44,
+    data: { event: 'exhausted', attempts: 6 },
+  });
+  const lines = bundle.guardDetailLines(state, ZH);
+  assert.deepEqual(lines.map(([label]) => label), ['判定', '次数']);
+  assert.equal(lines[0][1], '已停止');
+  assert.equal(lines[1][1], '6');
+});
+
+test('the row is an operable disclosure and stays collapsed by default', () => {
+  const element = bundle.GuardStatusNodeView({
+    node: { data: { status: 'discarded', attempt: 1, hits: ['x'], opener: 'no' } },
+    t: ZH,
+  });
+  assert.equal(element.props['data-open'], 'false');
+  const row = element.children[0];
+  assert.equal(row.props.role, 'button');
+  assert.equal(row.props.tabIndex, 0);
+  assert.equal(row.props['aria-expanded'], false);
+  assert.equal(typeof row.props.onClick, 'function');
+  assert.equal(typeof row.props.onKeyDown, 'function');
+  assert.equal(element.children.length, 2, 'row plus the (empty) detail slot');
+  assert.equal(element.children[1], null, 'no detail rendered until opened');
 });
 
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
