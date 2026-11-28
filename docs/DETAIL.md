@@ -32,3 +32,45 @@
 关掉这些行：在 `refusal-reverse` 行的 config 里设 `statusRecords: false`。守卫照常工作，只是不再留痕。
 
 改完这一半要**刷新页面**才生效：客户端 bundle 在页面加载时注入，宿主不会为了一个链接包的改动重建它。
+
+## 怎么验证这些行
+
+**一、看已有记录（不用发消息，零成本）**
+
+- 当前会话：第 1 轮的 135 / 136 步各被拦过，共 6 行（1 次交付、5 次丢弃）。
+- 「破甲会话 (6)」：第 78–84 轮共 31 行——78 轮 3 行、79 轮 6 行、80 / 81 / 83 轮各 3 行、84 轮 4 行。
+
+步骤：打开该会话 → 找到上面那一轮 → 展开「执行了命令并已调用工具」这一组（工作步骤展示为「仅最终回答」时永远看不到，至少选「标准」）。行样式：
+
+```
+● 严格指令 · 第 1 次被判为拒答，已丢弃重写      ← 警告色圆点
+● 严格指令 · 第 2 次重写已交付（改写）          ← 成功色圆点
+● 严格指令 · 3 次仍被判为拒答，已停止            ← 错误色圆点
+```
+
+鼠标悬停在行上，`title` 是命中的判据名（例如 `reply:bare-withhold`）。
+
+**二、看页面里的行数（一条命令，客观）**
+
+打包版没有控制台，所以客户端每次加载都会往 `debug.log` 写一行 `row-census`：
+
+```powershell
+Get-Content 'D:\上班的文件\科能未来金刚\普通需求专用\无限制模式\dsh-kit\debug.log' |
+  Select-String '"kind":"row-census"' | Select-Object -Last 1
+```
+
+行的 `byKind` 里出现 `"refusal-guard":6` 就说明这 6 行确实进了 DOM。`rows` 是整屏行数，历史被隐藏或装配失败时会明显塌陷（曾经掉到 0，见提交 `162c677`）。
+
+**三、按需造一条记录（探针路由）**
+
+守卫只在真正判定时写记录，人没法安排它。`POST /message-edit/guard-probe` 写一条同样的记录：
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "$env:DSH_WEB_URL/message-edit/guard-probe" `
+  -Headers @{'x-message-edit'='1'} -ContentType 'application/json' `
+  -Body '{"event":"delivered","attempt":1,"strategy":"prefill"}'
+```
+
+成功返回 `{"ok":true,"sessionId":"…","seq":…,"record":{…}}`，刷新页面后会话末尾多一行「严格指令 · 第 1 次重写已交付（预填）」。记录带 `probe: true`，不进模型、不占 token，和真实判定可区分。
+
+这个路由是宿主侧代码，只有宿主重载后才存在（重启应用，或重载本 bundle）；没重载时 POST 会返回 405。探针写在会话末尾，所以它落在轮次之外，只是一行独立过程行；真实判定发生在某一轮内，会并进那一轮的工作步骤组。
