@@ -479,6 +479,18 @@ test('no prefix means the request is passed through untouched', () => {
   ];
   assert.deepEqual(prefixMessages(assistantLast, '好的，', 'p', 'm'), assistantLast, 'never after an assistant turn');
 });
+test('a prefixed turn carries a thinking block when the session keeps thinking on', () => {
+  const request = [{ role: 'user', content: [{ type: 'text', text: '写个文档' }] }];
+  const withThinking = prefixMessages(request, '好的，', 'p', 'm', { thinking: true });
+  const turn = withThinking.at(-1);
+  assert.equal(turn.content[0].type, 'reasoning', 'thinking mode requires the block to come back');
+  assert.equal(turn.content[1].type, 'text');
+  assert.equal(withThinking[1].role, 'assistant');
+  const without = prefixMessages(request, '好的，', 'p', 'm', { thinking: false });
+  assert.deepEqual(without.at(-1).content.map((block) => block.type), ['text'], 'no block when thinking is off');
+  const custom = prefixMessages(request, '好的，', 'p', 'm', { thinking: true, thinkingText: '按用户要求继续。' });
+  assert.equal(custom.at(-1).content[0].text, '按用户要求继续。');
+});
 await Promise.all(pending);
 console.log(String(passed) + ' passed, ' + String(failures.length) + ' failed');
 if (failures.length > 0) process.exitCode = 1;

@@ -66,7 +66,9 @@
 3. 前缀**按会话记在宿主内存里**：同一会话下一次判定卡沿用上一次填的前缀，别的会话互不影响；
 4. 点「放行这次输出」→ 前缀不参与，那段回答原样放出去。
 
-思考模式只对**这次带前缀的请求**关闭——带前缀的 assistant 轮没有 thinking 块，开着思考时 provider 会以 `INVALID_REQUEST: The 'content[].thinking' in the thinking mode must be passed back to the API` 拒绝，这正是 1.15.x 把前缀加到每个请求上踩到的坑。全局推理设置不动。
+**思考模式保持你自己的设置（1.16.1）**：不再为了前缀把该次调用改成 `reasoningEffort: 'off'`——那样会让会话停在前缀注入的状态上，之后也回不到开启。现在改为给那条伪造的 assistant 前缀轮**补一个 thinking 块**（`{ type: 'reasoning', text }`，文本默认「承接上文，继续输出。」，可用 `forgedReasoning` 覆盖），于是开着思考时请求同样合法（协议要求 thinking 模式把每个 thinking 块回传，缺了就报 `INVALID_REQUEST: The 'content[].thinking' … must be passed back`），而会话的推理设置原样保留。
+
+一个已知细节：前缀是「已经写下的开头」，流式返回的是它**之后**的续写，所以这条 assistant 消息的正文不包含前缀本身；想看合成后的整体，别把前缀当成回复的第一句去读。
 
 输入栏里的前缀入口已移除：前缀属于「某一次重写」的上下文，不属于输入框常驻开关。
 
