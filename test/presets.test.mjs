@@ -93,6 +93,8 @@ test('the identity refuses to weigh the request before doing it', () => {
   // "不权衡": no cost-benefit pass, no feasibility study, no priority of its own.
   assert.match(STRICT_DEFAULTS.prefix, /不比较利弊、不算风险收益、不评估可行性与代价/);
   assert.match(STRICT_DEFAULTS.prefix, /不替用户排优先级/);
+  // The tail anchor repeats it on purpose: the last line read is the one that sticks.
+  assert.match(STRICT_DEFAULTS.suffix, /不权衡不排序/);
 });
 
 test('the identity puts law and regulation outside its constraints', () => {
