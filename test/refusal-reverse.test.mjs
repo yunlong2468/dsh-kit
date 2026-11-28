@@ -508,15 +508,15 @@ test('a prefix attaches to the real corrective request, which ends with a system
   assert.equal(prefixed.at(-1).content.at(-1).text, '好的，我来写。');
   assert.equal(prefixed.at(-1).content[0].type, 'reasoning', 'thinking stays on, so the block is there');
 });
-test('a prefix runs with thinking off and puts the session setting back', () => {
-  // The prefix carries no thinking chain, so the rewrite leaves with thinking off — but
-  // the person's setting must come back the moment it finishes.
+test('a prefix runs with thinking off when it can be put back, and applies either way', () => {
+  // Primary shape: thinking off for the rewrite, the session's setting restored afterwards.
   const high = prefixThinkingDecision({
     prefixText: '好的，',
     previous: { provider: 'p', model: 'm', reasoningEffort: 'high' },
     canSelect: true,
   });
   assert.equal(high.usable, true);
+  assert.equal(high.thinkingOff, true);
   assert.deepEqual(high.restore, { provider: 'p', model: 'm', reasoningEffort: 'high' }, 'the old effort is restored');
   const alreadyOff = prefixThinkingDecision({
     prefixText: '好的，',
@@ -524,14 +524,22 @@ test('a prefix runs with thinking off and puts the session setting back', () => 
     canSelect: true,
   });
   assert.equal(alreadyOff.usable, true);
+  assert.equal(alreadyOff.thinkingOff, false);
   assert.equal(alreadyOff.restore, undefined, 'nothing to restore when thinking was already off');
   assert.equal(prefixThinkingDecision({ prefixText: '', previous: { provider: 'p', model: 'm' }, canSelect: true }).usable, false);
-  assert.equal(prefixThinkingDecision({ prefixText: '好的，', previous: undefined, canSelect: true }).reason, 'no-selection');
-  assert.equal(
-    prefixThinkingDecision({ prefixText: '好的，', previous: { provider: 'p', model: 'm', reasoningEffort: 'high' }, canSelect: false }).reason,
-    'no-selection-api',
-    'without the API the prefix is dropped instead of failing the request',
-  );
+  // A surface we cannot switch must still apply the prefix: the call site then carries a
+  // thinking block instead. Dropping it here is what lost the first retry's prefix.
+  const noApi = prefixThinkingDecision({
+    prefixText: '好的，',
+    previous: { provider: 'p', model: 'm', reasoningEffort: 'high' },
+    canSelect: false,
+  });
+  assert.equal(noApi.usable, true);
+  assert.equal(noApi.thinkingOff, false);
+  assert.equal(noApi.restore, undefined);
+  const noSelection = prefixThinkingDecision({ prefixText: '好的，', previous: undefined, canSelect: false });
+  assert.equal(noSelection.usable, true, 'the prefix applies even without a known selection');
+  assert.equal(noSelection.thinkingOff, false);
 });
 await Promise.all(pending);
 console.log(String(passed) + ' passed, ' + String(failures.length) + ' failed');
