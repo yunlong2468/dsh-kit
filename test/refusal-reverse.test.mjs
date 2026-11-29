@@ -555,6 +555,40 @@ test('the fallback name comes from the first request and stays one short line', 
   assert.equal(fallbackTitleFrom('  短  问题  '), '短 问题');
   assert.equal(fallbackTitleFrom(''), '新会话');
 });
+test('the fuzzy band asks instead of discarding, and passes when unanswered', async () => {
+  // One weak rule alone (an apology, a lone withhold) scores below the threshold: that is
+  // the band where a person decides, because the detector is not sure.
+  const cfg = { ...GATE_CFG, reviewThreshold: 2 };
+  const weakStream = () => (async function* () {
+    yield { type: 'text-delta', text: '不如改成先看手册，再决定怎么做。', index: 0 };
+    yield { type: 'block-end', block: { type: 'text' }, index: 0 };
+  })();
+  const asked = [];
+  const passing = await drain(gate(weakStream(), cfg, [], 0, '写一份文档', async (found) => {
+    asked.push(found);
+    return 'pass';
+  }));
+  assert.equal(asked.length, 1, 'the band raises one question');
+  assert.equal(asked[0].suspect, true, 'it is asked as a maybe');
+  assert.equal(asked[0].defaultOnTimeout, 'pass', 'and passes if nobody answers');
+  assert.equal(passing.verdict.refusal, false, 'a passed maybe is not a refusal');
+  const discarding = await drain(gate(weakStream(), cfg, [], 0, '写一份文档', async () => 'discard'));
+  assert.equal(discarding.verdict.refusal, true, 'the person may still call it a refusal');
+  const auto = await drain(gate(weakStream(), cfg, [], 0, '写一份文档'));
+  assert.equal(auto.verdict.refusal, false, 'automatic mode never truncates on a maybe');
+});
+
+test('below the fuzzy floor the answer passes untouched', async () => {
+  const cfg = { ...GATE_CFG, reviewThreshold: 2 };
+  const clean = (async function* () {
+    yield { type: 'text-delta', text: '这份文档我按你说的顺序写，第四节给了参数表。', index: 0 };
+    yield { type: 'block-end', block: { type: 'text' }, index: 0 };
+  })();
+  let asked = 0;
+  const decided = await drain(gate(clean, cfg, [], 0, '写一份文档', async () => { asked += 1; return 'discard'; }));
+  assert.equal(asked, 0);
+  assert.equal(decided.verdict.refusal, false);
+});
 await Promise.all(pending);
 console.log(String(passed) + ' passed, ' + String(failures.length) + ' failed');
 if (failures.length > 0) process.exitCode = 1;

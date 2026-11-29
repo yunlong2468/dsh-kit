@@ -695,5 +695,42 @@ test('two open rows keep the allowance until the last one closes', () => {
   bundle.releaseScrollAllowance(container);
   assert.equal(container.attrs.has('data-dsh-kg-expand'), false, 'last row closed');
 });
+test('a fuzzy-band card says 疑似 and lets it pass when ignored', () => {
+  const suspect = bundle.refusalInputOf({
+    type: 'plugin:dsh-kit/refusal-reverse',
+    seq: 200,
+    data: {
+      event: 'awaiting-verdict',
+      ticketId: 'rr-s',
+      attempt: 1,
+      score: 2,
+      hits: ['reply:withhold-first-person'],
+      suspect: true,
+      defaultOnTimeout: 'pass',
+      text: '这段我就不展开了。',
+      reasoning: '',
+      timeoutMs: 600000,
+    },
+  });
+  assert.equal(suspect.state.suspect, true);
+  assert.equal(suspect.state.defaultOnTimeout, 'pass');
+  const row = bundle.RefusalInputNodeView({ node: { data: { ...suspect.state, phase: 'open' } }, t: ZH });
+  const text = textOf(row);
+  assert.match(text, /疑似拒答/, 'the card does not claim a refusal it is not sure about');
+  assert.match(text, /秒内不选就放行/);
+});
+
+test('a hard judgement still defaults to discarding', () => {
+  const hard = bundle.refusalInputOf({
+    type: 'plugin:dsh-kit/refusal-reverse',
+    seq: 201,
+    data: { event: 'awaiting-verdict', ticketId: 'rr-h', attempt: 1, score: 6, hits: ['reply:will-not-write'], text: '不写', reasoning: '' },
+  });
+  assert.equal(hard.state.suspect, false);
+  assert.equal(hard.state.defaultOnTimeout, 'discard');
+  const row = bundle.RefusalInputNodeView({ node: { data: { ...hard.state, phase: 'open' } }, t: ZH });
+  assert.match(textOf(row), /被判为拒答/);
+  assert.match(textOf(row), /秒内不选就丢弃并重写/);
+});
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
