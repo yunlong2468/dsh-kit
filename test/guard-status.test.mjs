@@ -657,5 +657,43 @@ test('the guard row expands in place, the way the other work-steps rows do', () 
   assert.match(source, /dsh-kg-detail/, 'the inline detail is what renders');
   assert.doesNotMatch(source, /dsh-kg-panel/, 'no separate panel');
 });
+test('expanding finds the scroll container so it can be given room', () => {
+  // The detail is inline; the container needs bottom padding or the last line sits at its
+  // end with nothing below to scroll into.
+  const scrollHost = {
+    tag: 'host',
+    scrollHeight: 900,
+    clientHeight: 300,
+    parentElement: null,
+    attrs: new Map(),
+    setAttribute(name, value) { this.attrs.set(name, value); },
+    removeAttribute(name) { this.attrs.delete(name); },
+  };
+  const middle = { tag: 'middle', scrollHeight: 900, clientHeight: 300, parentElement: scrollHost };
+  const detail = { tag: 'detail', parentElement: middle };
+  const styles = new Map([
+    [middle, { overflowY: 'visible' }],
+    [scrollHost, { overflowY: 'auto' }],
+  ]);
+  assert.equal(bundle.findScrollParent(detail, (el) => styles.get(el) ?? null), scrollHost);
+  // A container that does not scroll yet is not the one to pad.
+  const notYet = { tag: 'notYet', scrollHeight: 100, clientHeight: 300, parentElement: null };
+  assert.equal(bundle.findScrollParent({ parentElement: notYet }, () => ({ overflowY: 'auto' })), null);
+});
+
+test('two open rows keep the allowance until the last one closes', () => {
+  const container = {
+    attrs: new Map(),
+    setAttribute(name, value) { this.attrs.set(name, value); },
+    removeAttribute(name) { this.attrs.delete(name); },
+  };
+  bundle.holdScrollAllowance(container);
+  bundle.holdScrollAllowance(container);
+  assert.equal(container.attrs.get('data-dsh-kg-expand'), 'true');
+  bundle.releaseScrollAllowance(container);
+  assert.equal(container.attrs.get('data-dsh-kg-expand'), 'true', 'still one row open');
+  bundle.releaseScrollAllowance(container);
+  assert.equal(container.attrs.has('data-dsh-kg-expand'), false, 'last row closed');
+});
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
