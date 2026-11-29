@@ -640,21 +640,22 @@ test('the delivered row says how much text it holds', () => {
   assert.match(words.suffix, /正文 34/);
   assert.match(words.suffix, /改写/, 'the strategy stays');
 });
-test('the guard row opens a fixed reader instead of growing inside the folded list', () => {
-  // The clip the person reported: an inline detail grew inside the finished turn's
-  // height-limited container and could not be scrolled. The reader is a fixed panel, so
-  // it is outside that container entirely.
+test('the guard row expands in place, the way the other work-steps rows do', () => {
+  // Reverted from the fixed reader: the detail belongs to its row, inline.
   const state = bundle.guardStateOf({
     type: 'plugin:dsh-kit/refusal-reverse',
     seq: 101,
     data: { event: 'delivered', attempt: 2, strategy: 'reframe', reasoning: '想'.repeat(50), text: '写'.repeat(80) },
   });
-  // The collapsed row exists; the panel appears on open (state is local, so this test
-  // pins the contract: the component renders an item wrapper and nothing else inline).
   const element = bundle.GuardStatusNodeView({ node: { data: state }, t: ZH });
   assert.equal(element.props['data-open'], 'false');
   assert.equal(element.children.length, 2);
-  assert.equal(element.children[1], null, 'nothing is rendered inline while collapsed');
+  assert.equal(element.children[1], null, 'collapsed until opened');
+  // The open state renders an inline detail container; its class is the same one the
+  // shipped work-steps rows use for their own expansion.
+  const source = String(bundle.GuardStatusNodeView);
+  assert.match(source, /dsh-kg-detail/, 'the inline detail is what renders');
+  assert.doesNotMatch(source, /dsh-kg-panel/, 'no separate panel');
 });
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
