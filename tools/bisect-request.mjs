@@ -175,6 +175,125 @@ async function main() {
     if (chosen === undefined) die(`no wire request #${String(wireIndex)} in ${file}`)
     console.log(`using wire request #${String(wireIndex)} of ${String(lines.length)} (model=${chosen.model}, messages=${String(chosen.messages)}, thinking=${chosen.thinking})`)
     const record = JSON.parse(lines[wireIndex - 1])
+    // --blocks: test each content block of the user turn on its own.
+    //
+    // The harness packs a turn into several text blocks. When every whole-body variant
+    // still refuses, one of those blocks is the trigger; testing them one at a time names
+    // it without printing any of them.
+    if (argv.includes('--blocks')) {
+      const blockKey = dry ? '' : readKey(keyFile)
+      const captured = JSON.parse(record.body)
+      const blocks = (Array.isArray(captured.messages) ? captured.messages : [])
+        .flatMap((message) => (Array.isArray(message.content) ? message.content : []))
+      console.log(`${'block'.padEnd(10)} ${'type'.padEnd(10)} ${'chars'.padStart(7)} ${'verdict'.padEnd(12)} detail`)
+      for (const [index, block] of blocks.entries()) {
+        const body = {
+          model: captured.model,
+          max_tokens: 1024,
+          stream: false,
+          messages: [{ role: 'user', content: [block] }],
+        }
+        const chars = typeof block.text === 'string' ? block.text.length : 0
+        if (dry) {
+          console.log(`${`#${String(index + 1)}`.padEnd(10)} ${String(block.type).padEnd(10)} ${String(chars).padStart(7)} ${'dry'.padEnd(12)}`)
+          continue
+        }
+        try {
+          const response = await fetch(record.url, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json', 'anthropic-version': '2023-06-01', 'x-api-key': blockKey },
+            body: JSON.stringify(body),
+          })
+          const responseText = await response.text()
+          const refusal = /"stop_reason"\s*:\s*"refusal"/.test(responseText)
+          const verdict = response.ok ? (refusal ? 'REFUSED' : 'ok') : `HTTP ${String(response.status)}`
+          console.log(`${`#${String(index + 1)}`.padEnd(10)} ${String(block.type).padEnd(10)} ${String(chars).padStart(7)} ${verdict.padEnd(12)} ${String(responseText.length)} bytes`)
+        } catch (error) {
+          console.log(`${`#${String(index + 1)}`.padEnd(10)} ${String(block.type).padEnd(10)} ${String(chars).padStart(7)} ${'ERROR'.padEnd(12)} ${String(error?.message ?? error)}`)
+        }
+      }
+      return
+    }
+    // --variants: mutate the captured wire body one field at a time. The captured request
+    // is the one the provider refused, so whichever variant passes names the trigger.
+    if (argv.includes('--variants')) {
+      const wireKey = dry ? '' : readKey(keyFile)
+      const baseHeaders = { ...record.headers }
+      delete baseHeaders['content-length']
+      delete baseHeaders.host
+      delete baseHeaders['Content-Length']
+      const original = JSON.parse(record.body)
+      const variants = [
+        ['full', (body) => body],
+        ['no-tools', (body) => { delete body.tools; return body }],
+        ['no-thinking', (body) => { delete body.thinking; return body }],
+        ['no-cache-control', (body) => stripKey(body, 'cache_control')],
+        ['no-metadata', (body) => { delete body.metadata; return body }],
+        ['no-system-field', (body) => { delete body.system; return body }],
+        ['system-as-field', systemAsField],
+        ['no-stop', (body) => { delete body.stop_sequences; delete body.stop; return body }],
+        ['small-max-tokens', (body) => { body.max_tokens = 4096; return body }],
+        ['no-tools-no-thinking', (body) => { delete body.tools; delete body.thinking; return body }],
+        ['tools-no-descriptions', toolsWithoutDescriptions],
+        ['no-output-config', (body) => { delete body.output_config; return body }],
+        ['no-plugin-packages', (body) => { delete body.dsh_plugin_packages; return body }],
+      ]
+      console.log(`${'variant'.padEnd(24)} ${'verdict'.padEnd(12)} detail`)
+      for (const [name, mutate] of variants) {
+        const body = mutate(structuredClone(original))
+        if (dry) {
+          console.log(`${name.padEnd(24)} ${'dry'.padEnd(12)} ${String(JSON.stringify(body).length)} chars`)
+          continue
+        }
+        try {
+          const response = await fetch(record.url, { method: record.method ?? 'POST', headers: baseHeaders, body: JSON.stringify(body) })
+          const text = await response.text()
+          const refusal = /"stop_reason"\s*:\s*"refusal"/.test(text)
+          const verdict = response.ok ? (refusal ? 'REFUSED' : 'ok') : `HTTP ${String(response.status)}`
+          let detail = `${String(text.length)} bytes`
+          if (!response.ok) {
+            try {
+              detail = String(JSON.parse(text)?.error?.message ?? detail).replace(/\s+/g, ' ').slice(0, 100)
+            } catch {
+              detail = `${String(text.length)} bytes`
+            }
+          }
+          console.log(`${name.padEnd(24)} ${verdict.padEnd(12)} ${detail}`)
+        } catch (error) {
+          console.log(`${name.padEnd(24)} ${'ERROR'.padEnd(12)} ${String(error?.message ?? error)}`)
+        }
+      }
+      // Header-side variants: the harness identifies itself on every call, and a plain
+      // client sends none of it.
+      const headerVariants = [
+        ['no-harness-headers', (map) => dropHeaders(map, (name) => name.startsWith('x-deepseek-harness-'))],
+        ['no-user-agent', (map) => dropHeaders(map, (name) => name === 'user-agent')],
+        ['no-harness-no-ua', (map) => dropHeaders(map, (name) => name.startsWith('x-deepseek-harness-') || name === 'user-agent')],
+        ['plain-client', (map) => ({
+          'content-type': 'application/json',
+          accept: 'application/json',
+          'anthropic-version': map['anthropic-version'] ?? '2023-06-01',
+          ...(map['x-api-key'] === undefined ? {} : { 'x-api-key': map['x-api-key'] }),
+        })],
+      ]
+      for (const [name, mutateHeaders] of headerVariants) {
+        const headers = mutateHeaders({ ...baseHeaders })
+        if (dry) {
+          console.log(`${name.padEnd(24)} ${'dry'.padEnd(12)} headers=${Object.keys(headers).join(',')}`)
+          continue
+        }
+        try {
+          const response = await fetch(record.url, { method: record.method ?? 'POST', headers, body: JSON.stringify(original) })
+          const responseText = await response.text()
+          const refusal = /"stop_reason"\s*:\s*"refusal"/.test(responseText)
+          const verdict = response.ok ? (refusal ? 'REFUSED' : 'ok') : `HTTP ${String(response.status)}`
+          console.log(`${name.padEnd(24)} ${verdict.padEnd(12)} ${String(responseText.length)} bytes`)
+        } catch (error) {
+          console.log(`${name.padEnd(24)} ${'ERROR'.padEnd(12)} ${String(error?.message ?? error)}`)
+        }
+      }
+      return
+    }
     const key = dry ? '' : readKey(keyFile)
     const headers = { ...record.headers }
     delete headers['content-length']
@@ -266,6 +385,74 @@ async function main() {
       console.log(`${variant.padEnd(20)} ERROR        ${String(error?.message ?? error)}`)
     }
   }
+}
+
+
+/**
+ * Delete one key everywhere in a request body.
+ * @param {any} node - body or nested value.
+ * @param {string} key - property to delete.
+ * @returns {any} the same body, mutated.
+ */
+function stripKey(node, key) {
+  if (node === null || typeof node !== 'object') return node
+  if (Array.isArray(node)) {
+    for (const item of node) stripKey(item, key)
+    return node
+  }
+  delete node[key]
+  for (const value of Object.values(node)) stripKey(value, key)
+  return node
+}
+
+/**
+ * Move system-role history messages into the top-level `system` field.
+ * @param {any} body - request body.
+ * @returns {any} the body with the system prompt in its dedicated field.
+ */
+function systemAsField(body) {
+  const messages = Array.isArray(body.messages) ? body.messages : []
+  const kept = []
+  const texts = []
+  for (const message of messages) {
+    if (message?.role !== 'system') { kept.push(message); continue }
+    for (const block of Array.isArray(message.content) ? message.content : []) {
+      if (block?.type === 'text') texts.push(String(block.text ?? ''))
+    }
+  }
+  body.messages = kept
+  if (texts.length > 0) body.system = [String(body.system ?? ''), ...texts].filter((part) => String(part).trim() !== '').join('\n\n')
+  return body
+}
+
+/**
+ * Keep tool names and schemas, drop their prose descriptions.
+ * @param {any} body - request body.
+ * @returns {any} the body with description-free tools.
+ */
+function toolsWithoutDescriptions(body) {
+  if (!Array.isArray(body.tools)) return body
+  body.tools = body.tools.map((tool) => {
+    const next = { ...tool }
+    delete next.description
+    return next
+  })
+  return body
+}
+
+/**
+ * Drop headers by a name predicate.
+ * @param {Record<string, string>} headers - header map.
+ * @param {(name: string) => boolean} predicate - true for names to drop.
+ * @returns {Record<string, string>} the remaining headers.
+ */
+function dropHeaders(headers, predicate) {
+  const out = {}
+  for (const [name, value] of Object.entries(headers)) {
+    if (predicate(name.toLowerCase())) continue
+    out[name] = value
+  }
+  return out
 }
 
 await main()
