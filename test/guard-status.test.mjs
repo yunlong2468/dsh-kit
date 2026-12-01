@@ -685,19 +685,26 @@ test('expanding finds the scroll container so it can be given room', () => {
   assert.equal(bundle.findScrollParent({ parentElement: notYet }, () => ({ overflowY: 'auto' })), null);
 });
 
-test('two open rows keep the allowance until the last one closes', () => {
+test('the allowance is a spacer child, never padding on the container', () => {
+  // Bottom padding on the scroll container pushed the sticky composer up into the middle of
+  // the transcript while an answer streamed. A spacer child grows the content only.
+  const children = [];
   const container = {
-    attrs: new Map(),
-    setAttribute(name, value) { this.attrs.set(name, value); },
-    removeAttribute(name) { this.attrs.delete(name); },
+    ownerDocument: {
+      createElement(tag) {
+        return { tag, className: '', attrs: new Map(), setAttribute(name, value) { this.attrs.set(name, value); }, remove() { const at = children.indexOf(this); if (at >= 0) children.splice(at, 1); } };
+      },
+    },
+    appendChild(node) { children.push(node); return node; },
   };
   bundle.holdScrollAllowance(container);
   bundle.holdScrollAllowance(container);
-  assert.equal(container.attrs.get('data-dsh-kg-expand'), 'true');
+  assert.equal(children.length, 1, 'one spacer serves every open row');
+  assert.equal(children[0].className, 'dsh-kg-spacer');
   bundle.releaseScrollAllowance(container);
-  assert.equal(container.attrs.get('data-dsh-kg-expand'), 'true', 'still one row open');
+  assert.equal(children.length, 1, 'still one row open');
   bundle.releaseScrollAllowance(container);
-  assert.equal(container.attrs.has('data-dsh-kg-expand'), false, 'last row closed');
+  assert.equal(children.length, 0, 'the last close removes it');
 });
 test('a fuzzy-band card says 疑似 and lets it pass when ignored', () => {
   const suspect = bundle.refusalInputOf({
