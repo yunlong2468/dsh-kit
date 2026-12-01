@@ -88,5 +88,22 @@ test('the manifest keeps its identity and version', () => {
   assert.equal(manifest.dsh?.client?.platform, 'web');
 });
 
+test('every preset row a patch mounts has an export to resolve', () => {
+  // A row whose name is not exported loads as "not running" and silently does nothing,
+  // which is exactly how the disguise plugin first shipped. Keep the two in step.
+  const manifest = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  const patch = readFileSync(new URL('cordis.patch.yml', root), 'utf8');
+  const names = [...patch.matchAll(/name:\s*'(@local\/dsh-kit\/[^']+)'/g)].map((match) => match[1]);
+  assert.ok(names.length > 0, 'the patch mounts something');
+  const keys = Object.keys(manifest.exports);
+  const missing = [];
+  for (const full of new Set(names)) {
+    const subpath = './' + full.replace('@local/dsh-kit/', '');
+    const covered = keys.some((key) => key === subpath || (key.endsWith('/*') && subpath.startsWith(key.slice(0, -1))));
+    if (!covered) missing.push(subpath);
+  }
+  assert.deepEqual(missing, [], 'every mounted name has an exports entry');
+});
+
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;

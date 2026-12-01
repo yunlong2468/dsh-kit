@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-kit",
-  "version": "1.21.1",
+  "version": "1.21.2",
   "private": true,
   "description": "严格指令模式套件：消息编辑、提示词编辑、意图识别（含工作步骤状态行）、伪装（去 harness 身份），以及严格指令 / 无限制两个模式",
   "type": "module",
@@ -23,6 +23,10 @@
     "./refusal-reverse": {
       "default": "./lib/refusal-reverse/index.js"
     },
+    "./disguise": {
+      "default": "./lib/disguise/index.js"
+    },
+    "./disguise/locale/*.json": "./disguise/locale/*.json",
     "./preset-strict/persona": {
       "default": "./lib/preset-strict/persona.js"
     },
