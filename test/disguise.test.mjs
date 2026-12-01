@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  apply,
   CALLER_HEADER,
   DISGUISE_PATH,
   IDENTITY_HEADERS,
@@ -139,6 +140,32 @@ test('the switch survives a restart in its own file', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('apply mounts the rewriter and the route, and returns nothing', () => {
+  // A returned object is read by the loader as a child-plugin table, which marks the
+  // plugin "not running" instead of active — that is what this pins.
+  const calls = [];
+  const ctx = {
+    get: (name) => {
+      if (name === 'profileContext') return { dir: 'C:/tmp/profile' };
+      if (name === 'sessions') return { get: () => undefined };
+      if (name === 'agentPresets') return { presetForSession: () => 'cordis-unrestricted' };
+      return undefined;
+    },
+    effect: (fn, label) => { calls.push(label); return fn(); },
+    inject: (names, cb) => {
+      calls.push(names.join(','));
+      cb({
+        effect: (fn, label) => { calls.push(label); return fn(); },
+        webServer: { register: (row) => { calls.push(row.path); return () => {}; } },
+      });
+    },
+  };
+  const result = apply(ctx, { enabled: true });
+  assert.equal(result, undefined, 'apply must not return a value');
+  assert.ok(calls.includes('disguise: request rewriter'), 'the rewriter is mounted');
+  assert.ok(calls.includes('/disguise/policy'), 'the switch route is registered');
 });
 
 await Promise.all(pending);
