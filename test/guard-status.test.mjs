@@ -751,8 +751,8 @@ test('the disguise switch renders as a lever and reports its state', () => {
   assert.equal(leverOf(busy).disabled, true);
 });
 test('each switch explains both states briefly, and only after a rest', () => {
-  // The card is a courtesy on hover, so it waits: two seconds of rest, not a reflex popup.
-  assert.equal(bundle.TIP_DELAY_MS, 2000);
+  // The card is a courtesy on hover, so it waits one second instead of popping at once.
+  assert.equal(bundle.TIP_DELAY_MS, 1000);
   const policyOn = bundle.switchTip('policy', true);
   assert.equal(policyOn.title, '审批');
   assert.equal(policyOn.body.length, 2, 'both sides are explained');
