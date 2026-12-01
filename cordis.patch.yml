@@ -470,3 +470,6 @@
           - ptc-unrestricted
           - cordis-unrestricted
         maxAttempts: 3
+        # 把每次被守卫的模型请求原文落到本地，用来在 DSH 之外逐项回放、定位审核触发点。
+        # 内容只写本机文件；不想要了就删掉这一行。
+        dumpRequest: D:\上班的文件\科能未来金刚\普通需求专用\无限制模式\dump.jsonl
