@@ -262,16 +262,11 @@ test('a rounds ticket still validates rounds, not decisions', async () => {
 });
 test('the approval switch reads and flips through one route', async () => {
   let current = 'ask';
-  let disguised = true;
   const handler = createPolicyHandler({
-    read: (sessionId) => ({ onRefusal: current, anonymize: disguised, refusalAskTimeoutMs: 600000, active: sessionId === 's-guarded' }),
+    read: (sessionId) => ({ onRefusal: current, refusalAskTimeoutMs: 600000, active: sessionId === 's-guarded' }),
     write: (patch) => {
-      if (patch.onRefusal !== undefined) current = patch.onRefusal;
-      if (patch.anonymize !== undefined) disguised = patch.anonymize;
-      return {
-        ...(patch.onRefusal === undefined ? {} : { onRefusal: current }),
-        ...(patch.anonymize === undefined ? {} : { anonymize: disguised }),
-      };
+      current = patch.onRefusal;
+      return { onRefusal: current };
     },
   });
   const call = async (method, headers, body) => {
@@ -287,7 +282,6 @@ test('the approval switch reads and flips through one route', async () => {
   assert.equal(read.status, 200);
   assert.equal(read.payload.onRefusal, 'ask');
   assert.equal(read.payload.timeoutMs, 600000, 'the timeout rides along, so the UI can show it');
-  assert.equal(read.payload.anonymize, true, 'the disguise switch reads its own field');
   assert.equal((await call('POST', {}, JSON.stringify({ onRefusal: 'discard' }))).status, 403);
   assert.equal((await call('POST', { [CALLER_HEADER]: '1' }, JSON.stringify({ onRefusal: 'maybe' }))).status, 400);
   const flipped = await call('POST', { [CALLER_HEADER]: '1' }, JSON.stringify({ onRefusal: 'discard' }));
@@ -295,11 +289,7 @@ test('the approval switch reads and flips through one route', async () => {
   assert.equal(flipped.payload.onRefusal, 'discard');
   assert.equal(current, 'discard', 'the live policy flipped, so the next call sees it');
   assert.equal((await call('PUT', { [CALLER_HEADER]: '1' }, '{}')).status, 405);
-  const flippedDisguise = await call('POST', { [CALLER_HEADER]: '1' }, JSON.stringify({ anonymize: false }));
-  assert.equal(flippedDisguise.status, 200);
-  assert.equal(flippedDisguise.payload.anonymize, false, 'the disguise switch flips on its own');
   assert.equal(((await call('POST', { [CALLER_HEADER]: '1' }, JSON.stringify({}))).status), 400, 'an empty flip is refused');
-  assert.equal(((await call('POST', { [CALLER_HEADER]: '1' }, JSON.stringify({ anonymize: 'yes' }))).status), 400);
   // The composer asks per session: only a guarded preset may show the switches.
   const guarded = await call('GET', {});
   assert.equal(guarded.payload.active, false, 'no session named: nothing shows');
@@ -324,10 +314,6 @@ test('the switch survives a restart because it is written beside the profile', (
     assert.deepEqual(readPolicy(file), { onRefusal: 'discard' });
     assert.equal(writePolicy(file, { onRefusal: 'ask' }), true);
     assert.deepEqual(readPolicy(file), { onRefusal: 'ask' }, 'a later write keeps the other field');
-    assert.equal(writePolicy(file, { anonymize: false }), true);
-    assert.deepEqual(readPolicy(file), { onRefusal: 'ask', anonymize: false }, 'both switches persist side by side');
-    assert.equal(writePolicy(file, { anonymize: true }), true);
-    assert.deepEqual(readPolicy(file), { onRefusal: 'ask', anonymize: true });
     assert.equal(policyPathOf({ get: () => ({ dir }) }), file, 'resolved from the profile dir');
   } finally {
     rmSync(dir, { recursive: true, force: true });

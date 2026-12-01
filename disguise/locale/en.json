@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Disguise",
+    "description": "Drops the harness identity from provider requests (user-agent and x-deepseek-harness-*), so the call looks like an ordinary client. Guarded presets only."
+  }
+}

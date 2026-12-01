@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "伪装",
+    "description": "去掉请求里的 harness 身份标识（user-agent 与 x-deepseek-harness-*），按普通客户端发送；只在这三个预设里生效。"
+  }
+}

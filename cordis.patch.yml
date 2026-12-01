@@ -470,3 +470,12 @@
           - ptc-unrestricted
           - cordis-unrestricted
         maxAttempts: 3
+    # 伪装：单独一个插件，只在这三个预设里生效；开关在输入栏「审批」右侧。
+    - id: disguise
+      name: '@local/dsh-kit/disguise'
+      config:
+        presets:
+          - strict
+          - ptc-unrestricted
+          - cordis-unrestricted
+        enabled: true

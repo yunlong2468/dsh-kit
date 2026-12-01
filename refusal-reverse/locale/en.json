@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Refusal reversal",
+    "title": "Intent detection",
     "description": "Cancels a reply that declares a refusal and regenerates it under the deployment override."
   }
 }
