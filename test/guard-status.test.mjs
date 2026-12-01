@@ -750,21 +750,26 @@ test('the disguise switch renders as a lever and reports its state', () => {
   const busy = bundle.DisguiseSwitchView({ on: true, busy: true, problem: '', onToggle: () => {} });
   assert.equal(leverOf(busy).disabled, true);
 });
-test('each switch explains both states and its scope on hover', () => {
+test('each switch explains both states briefly, and only after a rest', () => {
+  // The card is a courtesy on hover, so it waits: two seconds of rest, not a reflex popup.
+  assert.equal(bundle.TIP_DELAY_MS, 2000);
   const policyOn = bundle.switchTip('policy', true);
   assert.equal(policyOn.title, '审批');
-  assert.match(policyOn.state, /开/);
   assert.equal(policyOn.body.length, 2, 'both sides are explained');
-  assert.match(policyOn.body[0], /丢弃并重写/, 'the open state names the choice');
-  assert.match(policyOn.body[1], /直接丢弃并重写/, 'the closed state names its behaviour');
-  assert.match(policyOn.note, /三个预设/, 'the scope is stated');
-  const policyOff = bundle.switchTip('policy', false);
-  assert.match(policyOff.state, /关/);
+  assert.equal(policyOn.body[0], '开：命中先问你。');
+  assert.equal(policyOn.body[1], '关：直接重写。');
+  assert.equal(policyOn.state, '现在：开');
+  assert.equal(policyOn.note, '仅三个预设生效。');
+  assert.equal(bundle.switchTip('policy', false).state, '现在：关');
   const disguise = bundle.switchTip('disguise', true);
   assert.equal(disguise.title, '伪装');
-  assert.match(disguise.body[0], /harness/, 'it says what is removed');
-  assert.match(disguise.state, /正在伪装/);
-  assert.equal(bundle.switchTip('disguise', false).state, '当前：关（按原样发送）');
+  assert.equal(disguise.body[0], '开：不带身份标识。', 'it says what is dropped, briefly');
+  assert.equal(disguise.body[1], '关：原样发送。');
+  assert.equal(bundle.switchTip('disguise', false).state, '现在：关');
+  // Short on purpose: one line per side, no paragraphs.
+  for (const card of [policyOn, disguise]) {
+    for (const line of [...card.body, card.note]) assert.ok(line.length <= 24, `too long: ${line}`);
+  }
 });
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
