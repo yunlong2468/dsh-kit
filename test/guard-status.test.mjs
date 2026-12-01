@@ -732,5 +732,19 @@ test('a hard judgement still defaults to discarding', () => {
   assert.match(textOf(row), /被判为拒答/);
   assert.match(textOf(row), /秒内不选就丢弃并重写/);
 });
+test('the disguise switch renders as a lever and reports its state', () => {
+  const leverOf = (element) => (element.children ?? []).find((child) => child?.props?.role === 'switch')?.props;
+  const off = bundle.DisguiseSwitchView({ on: false, busy: false, problem: '', onToggle: () => {} });
+  assert.match(textOf(off), /伪装/, 'labelled');
+  assert.match(textOf(off), /关/);
+  assert.equal(leverOf(off)['aria-checked'], false);
+  assert.equal(leverOf(off)['data-on'], 'false');
+  const on = bundle.DisguiseSwitchView({ on: true, busy: false, problem: '', onToggle: () => {} });
+  assert.equal(leverOf(on)['aria-checked'], true);
+  assert.match(textOf(on), /开/);
+  // Busy disables the lever so a double click cannot race the host.
+  const busy = bundle.DisguiseSwitchView({ on: true, busy: true, problem: '', onToggle: () => {} });
+  assert.equal(leverOf(busy).disabled, true);
+});
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
