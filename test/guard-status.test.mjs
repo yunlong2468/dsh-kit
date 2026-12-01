@@ -802,5 +802,36 @@ test('the failure node reads the turn endings the shipped row reads', () => {
   assert.equal(bundle.turnErrorStateOf({ kind: 'completed' }), undefined);
   assert.equal(bundle.turnErrorStateOf({ kind: 'interrupted' }).code, 'INTERRUPTED');
 });
+test('a released answer gets its own row, with the full thinking and text', () => {
+  const state = bundle.guardStateOf(record(301, {
+    event: 'released',
+    attempt: 1,
+    text: '写'.repeat(40),
+    reasoning: '想'.repeat(30),
+  }));
+  assert.equal(state.status, 'released', 'a pass is recorded, not swallowed');
+  const words = bundle.guardWords(state, ZH);
+  assert.match(words.primary, /已放行/);
+  assert.match(words.suffix, /思维链 30/);
+  assert.match(words.suffix, /正文 40/, 'the row says there is something to expand');
+  const lines = bundle.guardDetailLines(state, ZH);
+  const labels = lines.map((line) => line.label).join('|');
+  assert.match(labels, /这次放行的思维链/, 'the thinking is labelled as released, not discarded');
+  assert.match(labels, /这次放行的回答全文/);
+  assert.equal(lines.find((line) => line.label.includes('思维链')).value, '想'.repeat(30), 'full text, untruncated');
+});
+
+test('a fuzzy pass says it was a maybe', () => {
+  const state = bundle.guardStateOf(record(302, {
+    event: 'released',
+    attempt: 1,
+    suspect: true,
+    text: '短答',
+    reasoning: '',
+  }));
+  assert.equal(state.status, 'released');
+  assert.match(bundle.guardWords(state, ZH).primary, /疑似/);
+  assert.equal(bundle.guardDetailLines(state, ZH).some((line) => line.wide), true, 'the answer is still shown');
+});
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
