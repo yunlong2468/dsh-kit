@@ -550,14 +550,18 @@ test('the approval switch reads as a switch, in the input bar', () => {
   assert.equal(onSwitch.props['data-on'], 'true');
   assert.match(textOf(on), /审批/);
   assert.match(textOf(on), /开/);
-  assert.match(String(on.props.title), /先问你/);
+  // The explanation moved from the native title to the hover card, so the switch itself
+  // no longer carries it; what it must carry is the fact that hovering is what shows it.
+  assert.equal(on.props.title, undefined, 'no native tooltip: the hover card explains it');
+  assert.equal(typeof on.props.onMouseEnter, 'function');
 
   const off = bundle.PolicySwitchView({ asking: false, busy: false, problem: '', onToggle: () => {} });
   const offSwitch = off.children.find((child) => child?.props?.role === 'switch');
   assert.equal(offSwitch.props['aria-checked'], false);
   assert.equal(offSwitch.props['data-on'], 'false');
   assert.match(textOf(off), /关/);
-  assert.match(String(off.props.title), /直接丢弃/, 'the off state says what it does');
+  assert.equal(off.props.title, undefined);
+  assert.equal(typeof off.props.onMouseEnter, 'function', 'hovering is how the off state is explained');
 });
 
 test('the switch stays hidden until the host reports the current mode', () => {
@@ -745,6 +749,22 @@ test('the disguise switch renders as a lever and reports its state', () => {
   // Busy disables the lever so a double click cannot race the host.
   const busy = bundle.DisguiseSwitchView({ on: true, busy: true, problem: '', onToggle: () => {} });
   assert.equal(leverOf(busy).disabled, true);
+});
+test('each switch explains both states and its scope on hover', () => {
+  const policyOn = bundle.switchTip('policy', true);
+  assert.equal(policyOn.title, '审批');
+  assert.match(policyOn.state, /开/);
+  assert.equal(policyOn.body.length, 2, 'both sides are explained');
+  assert.match(policyOn.body[0], /丢弃并重写/, 'the open state names the choice');
+  assert.match(policyOn.body[1], /直接丢弃并重写/, 'the closed state names its behaviour');
+  assert.match(policyOn.note, /三个预设/, 'the scope is stated');
+  const policyOff = bundle.switchTip('policy', false);
+  assert.match(policyOff.state, /关/);
+  const disguise = bundle.switchTip('disguise', true);
+  assert.equal(disguise.title, '伪装');
+  assert.match(disguise.body[0], /harness/, 'it says what is removed');
+  assert.match(disguise.state, /正在伪装/);
+  assert.equal(bundle.switchTip('disguise', false).state, '当前：关（按原样发送）');
 });
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
