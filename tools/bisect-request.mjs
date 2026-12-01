@@ -53,7 +53,7 @@ function readKey(file) {
  * @param {string} variant - variant name.
  * @returns {any} Messages API body.
  */
-function bodyFor(request, variant) {
+function bodyFor(request, variant, stream = false) {
   const messages = Array.isArray(request?.messages) ? request.messages : []
   const tools = Array.isArray(request?.tools) ? request.tools : []
   const lastUser = [...messages].reverse().find((message) => message?.role === 'user')
@@ -64,7 +64,7 @@ function bodyFor(request, variant) {
   return {
     model: request?.model,
     max_tokens: typeof request?.maxTokens === 'number' ? request.maxTokens : 4096,
-    stream: false,
+    stream,
     ...(keepSystem && system !== '' ? { system } : {}),
     messages: chosen.map((message) => ({ role: message.role, content: message.content })),
     ...(keepTools && tools.length > 0 ? { tools: tools.map(toWireTool) } : {}),
@@ -92,17 +92,24 @@ function toWireTool(tool) {
  * @param {any} body - request body.
  * @returns {Promise<{status: number, verdict: string, detail: string}>} the outcome.
  */
-async function call(base, key, body) {
+async function call(base, key, body, extraHeaders = {}) {
   const response = await fetch(`${base}/v1/messages`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       'x-api-key': key,
       'anthropic-version': '2023-06-01',
+      ...extraHeaders,
     },
     body: JSON.stringify(body),
   })
   const text = await response.text()
+  if (body.stream === true) {
+    const refusal = /"stop_reason"\s*:\s*"refusal"/.test(text)
+    const verdict = response.ok ? (refusal ? 'REFUSED' : 'ok') : `HTTP ${String(response.status)}`
+    const events = text.split('\\n').filter((line) => line.startsWith('event:')).length
+    return { status: response.status, verdict, detail: `stream events=${String(events)} bytes=${String(text.length)}` }
+  }
   let parsed = null
   try {
     parsed = JSON.parse(text)
@@ -124,14 +131,84 @@ async function call(base, key, body) {
 async function main() {
   const argv = process.argv.slice(2)
   const file = argv.find((arg) => !arg.startsWith('--'))
-  if (file === undefined) die('usage: node tools/bisect-request.mjs <dump.jsonl> [--last] [--dry] [--key-file <path>]')
+  if (file === undefined) die('usage: node tools/bisect-request.mjs <dump.jsonl> [--list] [--index N] [--dry] [--stream] [--ua <user-agent>] [--key-file <path>]')
   const keyFileIndex = argv.indexOf('--key-file')
   const keyFile = keyFileIndex >= 0 ? argv[keyFileIndex + 1] : undefined
   const base = process.env.DEEPSEEK_BASE_URL ?? DEFAULT_BASE
   const dry = argv.includes('--dry')
+  const stream = argv.includes('--stream')
+  const uaIndex = argv.indexOf('--ua')
+  const ua = uaIndex >= 0 ? argv[uaIndex + 1] : undefined
 
   const lines = readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split('\n').filter((line) => line.trim() !== '')
   if (lines.length === 0) die(`no requests in ${file}`)
+  // --wire: lines are { url, method, headers, body } captured from the real fetch.
+  if (argv.includes('--wire')) {
+    const wireNotes = lines.map((line, index) => {
+      try {
+        const record = JSON.parse(line)
+        const body = JSON.parse(record.body)
+        return {
+          index,
+          at: String(record.at ?? ''),
+          url: String(record.url ?? ''),
+          model: String(body?.model ?? '?'),
+          messages: Array.isArray(body?.messages) ? body.messages.length : 0,
+          tools: Array.isArray(body?.tools) ? body.tools.length : 0,
+          thinking: body?.thinking === undefined ? 'off' : 'on',
+          bytes: line.length,
+        }
+      } catch {
+        return { index, at: '?', url: '?', model: '?', messages: 0, tools: 0, thinking: '?', bytes: line.length }
+      }
+    })
+    if (argv.includes('--list')) {
+      console.log(`${'#'.padStart(3)}  ${'at'.padEnd(24)} ${'model'.padEnd(16)} ${'messages'.padStart(8)} ${'tools'.padStart(6)} ${'think'.padStart(6)} ${'size'.padStart(9)}`)
+      for (const note of wireNotes) {
+        console.log(`${String(note.index + 1).padStart(3)}  ${note.at.padEnd(24)} ${note.model.padEnd(16)} ${String(note.messages).padStart(8)} ${String(note.tools).padStart(6)} ${note.thinking.padStart(6)} ${`${String(Math.round(note.bytes / 1024))} KB`.padStart(9)}`)
+      }
+      return
+    }
+    const wireIndexFlag = argv.indexOf('--index')
+    const wireIndex = wireIndexFlag >= 0 ? Number(argv[wireIndexFlag + 1]) : lines.length
+    const chosen = wireNotes[wireIndex - 1]
+    if (chosen === undefined) die(`no wire request #${String(wireIndex)} in ${file}`)
+    console.log(`using wire request #${String(wireIndex)} of ${String(lines.length)} (model=${chosen.model}, messages=${String(chosen.messages)}, thinking=${chosen.thinking})`)
+    const record = JSON.parse(lines[wireIndex - 1])
+    const key = dry ? '' : readKey(keyFile)
+    const headers = { ...record.headers }
+    delete headers['content-length']
+    delete headers.host
+    delete headers['Content-Length']
+    if (dry) {
+      console.log(`would POST ${record.url} with ${String(Object.keys(headers).length)} headers, ${String(record.body.length)} bytes body`)
+      console.log(`headers: ${Object.keys(headers).join(', ')}`)
+      return
+    }
+    if (headers['x-api-key'] === undefined && headers['authorization'] === undefined && key !== '') headers['x-api-key'] = key
+    try {
+      const response = await fetch(record.url, { method: record.method ?? 'POST', headers, body: record.body })
+      const text = await response.text()
+      const refusal = /"stop_reason"\s*:\s*"refusal"/.test(text)
+      const asStream = String(record.headers['accept'] ?? record.headers['Accept'] ?? '').includes('event-stream')
+      const verdict = response.ok ? (refusal ? 'REFUSED' : 'ok') : `HTTP ${String(response.status)}`
+      let detail = `${String(text.length)} bytes`
+      if (!asStream) {
+        try {
+          const parsed = JSON.parse(text)
+          detail = `blocks=${String((parsed?.content ?? []).length)} stop=${String(parsed?.stop_reason ?? '?')} tokens=${String(parsed?.usage?.output_tokens ?? '?')}`
+        } catch {
+          detail = `${String(text.length)} bytes`
+        }
+      } else {
+        detail = `stream bytes=${String(text.length)} stopRefusal=${String(refusal)}`
+      }
+      console.log(`wire replay ${verdict} ${detail}`)
+    } catch (error) {
+      console.log(`wire replay ERROR ${String(error?.message ?? error)}`)
+    }
+    return
+  }
   const notes = lines.map((line, index) => {
     try {
       const parsed = JSON.parse(line)
@@ -177,13 +254,13 @@ async function main() {
   const variants = ['full', 'no-tools', 'no-system', 'last-user-only', 'no-thinking', 'no-tools-no-system']
   const key = dry ? '' : readKey(keyFile)
   for (const variant of variants) {
-    const body = bodyFor(request, variant)
+    const body = bodyFor(request, variant, stream)
     if (dry) {
       console.log(`${variant.padEnd(20)} would send ${String(JSON.stringify(body).length)} chars, tools=${String(body.tools?.length ?? 0)}, system=${body.system === undefined ? 'no' : 'yes'}, thinking=${body.thinking === undefined ? 'off' : 'on'}`)
       continue
     }
     try {
-      const result = await call(base, key, body)
+      const result = await call(base, key, body, ua === undefined ? {} : { 'user-agent': ua })
       console.log(`${variant.padEnd(20)} ${result.verdict.padEnd(12)} ${result.detail}`)
     } catch (error) {
       console.log(`${variant.padEnd(20)} ERROR        ${String(error?.message ?? error)}`)
