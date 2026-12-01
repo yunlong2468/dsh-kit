@@ -140,7 +140,19 @@ async function main() {
   const uaIndex = argv.indexOf('--ua')
   const ua = uaIndex >= 0 ? argv[uaIndex + 1] : undefined
 
-  const lines = readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split('\n').filter((line) => line.trim() !== '')
+  let raw = ''
+  try {
+    raw = readFileSync(file, 'utf8')
+  } catch (error) {
+    if (/^\d+$/.test(file)) {
+      die(`"${file}" looks like an index, not a path — the file argument came from an unset variable.\n`
+        + 'Pass the dump path in full quotes, e.g.\n'
+        + '  node tools/bisect-request.mjs "D:\\...\\wire.jsonl" --wire --index 1 --variants')
+    }
+    die(`cannot read ${file}: ${String(error?.code ?? error)}\n`
+      + 'Check the path exists; an unset PowerShell variable expands to nothing, which shifts --index into the file slot.')
+  }
+  const lines = raw.replace(/^\uFEFF/, '').split('\n').filter((line) => line.trim() !== '')
   if (lines.length === 0) die(`no requests in ${file}`)
   // --wire: lines are { url, method, headers, body } captured from the real fetch.
   if (argv.includes('--wire')) {
