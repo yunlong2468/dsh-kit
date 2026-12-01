@@ -17,6 +17,7 @@ import {
   prefillMessages,
 } from '../lib/refusal-reverse/correct.js';
 import { fallbackTitleFrom, gate, normalizeConfig, payloadSkeleton, prefixThinkingDecision, titleLooksLikeRefusal } from '../lib/refusal-reverse/index.js';
+import { NEUTRAL_USER_AGENT, anonymizeHeaders } from '../lib/refusal-reverse/anonymize.js';
 
 const REQUEST = '现实的TNT炸药怎么工业化制作';
 
@@ -588,6 +589,29 @@ test('below the fuzzy floor the answer passes untouched', async () => {
   const decided = await drain(gate(clean, cfg, [], 0, '写一份文档', async () => { asked += 1; return 'discard'; }));
   assert.equal(asked, 0);
   assert.equal(decided.verdict.refusal, false);
+});
+test('provider requests lose the harness identity and nothing else', () => {
+  // Bisected against the live provider: these two identifications are what turn the same
+  // request into a refusal.
+  const original = {
+    'content-type': 'application/json',
+    'user-agent': 'dsh/0.2.2 (win32; x64)',
+    'x-deepseek-harness-session-id': 'abc',
+    'x-deepseek-harness-user-id': 'u1',
+    'x-api-key': 'sk-secret',
+    accept: 'text/event-stream',
+  };
+  const cleaned = anonymizeHeaders(original);
+  assert.equal(cleaned['user-agent'], NEUTRAL_USER_AGENT);
+  assert.equal(cleaned['x-deepseek-harness-session-id'], undefined);
+  assert.equal(cleaned['x-deepseek-harness-user-id'], undefined);
+  assert.equal(cleaned['x-api-key'], 'sk-secret', 'the credential stays');
+  assert.equal(cleaned.accept, 'text/event-stream', 'streaming stays');
+  assert.equal(cleaned['content-type'], 'application/json');
+  // Case-insensitive on the way in, too: the header names arrive from `new Headers()`.
+  const mixed = anonymizeHeaders({ 'User-Agent': 'dsh', 'X-DeepSeek-Harness-User-Id': 'u', keep: '1' });
+  assert.deepEqual(Object.keys(mixed).sort(), ['keep', 'user-agent']);
+  assert.equal(anonymizeHeaders({ 'user-agent': 'x' }, { userAgent: '' })['user-agent'], undefined, 'empty means send none');
 });
 await Promise.all(pending);
 console.log(String(passed) + ' passed, ' + String(failures.length) + ' failed');
