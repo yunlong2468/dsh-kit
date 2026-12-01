@@ -59,6 +59,7 @@ function fakeRequest(headers, body) {
   const handlers = new Map();
   return {
     headers,
+    url: '/refusal-reverse/policy',
     on(event, handler) { handlers.set(event, handler); return this; },
     send() {
       handlers.get('data')?.(body);
@@ -263,7 +264,7 @@ test('the approval switch reads and flips through one route', async () => {
   let current = 'ask';
   let disguised = true;
   const handler = createPolicyHandler({
-    read: () => ({ onRefusal: current, anonymize: disguised, refusalAskTimeoutMs: 600000 }),
+    read: (sessionId) => ({ onRefusal: current, anonymize: disguised, refusalAskTimeoutMs: 600000, active: sessionId === 's-guarded' }),
     write: (patch) => {
       if (patch.onRefusal !== undefined) current = patch.onRefusal;
       if (patch.anonymize !== undefined) disguised = patch.anonymize;
@@ -299,6 +300,18 @@ test('the approval switch reads and flips through one route', async () => {
   assert.equal(flippedDisguise.payload.anonymize, false, 'the disguise switch flips on its own');
   assert.equal(((await call('POST', { [CALLER_HEADER]: '1' }, JSON.stringify({}))).status), 400, 'an empty flip is refused');
   assert.equal(((await call('POST', { [CALLER_HEADER]: '1' }, JSON.stringify({ anonymize: 'yes' }))).status), 400);
+  // The composer asks per session: only a guarded preset may show the switches.
+  const guarded = await call('GET', {});
+  assert.equal(guarded.payload.active, false, 'no session named: nothing shows');
+  const withSession = fakeRequest({});
+  withSession.method = 'GET';
+  withSession.url = '/refusal-reverse/policy?sessionId=s-guarded'
+  const res2 = fakeResponse()
+  handler(withSession, res2)
+  withSession.send()
+  await new Promise((resolve) => setImmediate(resolve))
+  const parsed2 = JSON.parse(res2.body)
+  assert.equal(parsed2.active, true, 'a guarded session shows both switches')
   assert.equal(POLICY_PATH, '/refusal-reverse/policy');
 });
 
