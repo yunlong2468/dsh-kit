@@ -117,14 +117,14 @@ test('the client half does not force the conversation registry into its mount de
   assert.ok(bundle.inject.includes('slots'));
 });
 
-test('apply registers both Definitions and both chat-node renderers', () => {
+test('apply registers every Definition and every chat-node renderer', () => {
   const { context, definitions, slots } = recordingContext();
   bundle.apply(context);
-  assert.equal(definitions.length, 2, 'the status rows and the approval form');
+  // The guard rows, the approval form, and the failure row that replaces the shipped one.
   const kinds = definitions.map((definition) => definition.kind).sort();
-  assert.deepEqual(kinds, [bundle.GUARD_NODE_KIND, bundle.INPUT_NODE_KIND].sort());
+  assert.deepEqual(kinds, [bundle.GUARD_NODE_KIND, bundle.INPUT_NODE_KIND, 'turn-error'].sort());
   for (const definition of definitions) assert.equal(definition.target, 'chat');
-  for (const kind of [bundle.GUARD_NODE_KIND, bundle.INPUT_NODE_KIND]) {
+  for (const kind of [bundle.GUARD_NODE_KIND, bundle.INPUT_NODE_KIND, 'turn-error']) {
     const registered = slots.filter(({ spec }) => spec.key === kind);
     assert.equal(registered.length, 1, `one renderer for ${kind}`);
     assert.equal(registered[0].spec.name, 'conversation.chat.node');
@@ -150,7 +150,7 @@ test('the registry is read through ctx.get, never as a bare property', () => {
     get() { throw new Error('cannot get property "uiConversation" without inject'); },
   });
   assert.doesNotThrow(() => bundle.apply(context));
-  assert.equal(definitions.length, 2);
+  assert.equal(definitions.length, 3);
 });
 
 test('only guard decision records are claimed', () => {
@@ -770,6 +770,37 @@ test('each switch explains both states briefly, and only after a rest', () => {
   for (const card of [policyOn, disguise]) {
     for (const line of [...card.body, card.note]) assert.ok(line.length <= 24, `too long: ${line}`);
   }
+});
+test('a review refusal says the request was refused, not that the answer failed', () => {
+  const refused = bundle.turnErrorText('CONTENT_REFUSED', 'DeepSeek refused to answer under its content safety review');
+  assert.match(refused.title, /审核/);
+  assert.doesNotMatch(refused.title, /运行失败/, 'the old wording claims the answer was lost');
+  assert.match(refused.detail, /服务端拒绝/, 'it names who refused');
+  assert.match(refused.note, /都保留/, 'it says the work above stands');
+  // Every other code keeps the plain failure wording.
+  const other = bundle.turnErrorText('AUTH', '密钥无效');
+  assert.equal(other.title, '本轮运行失败');
+  assert.equal(other.detail, '密钥无效');
+  // The row renders title, detail and the code chip.
+  const row = bundle.TurnErrorNodeView({
+    node: { data: { message: 'refused', code: 'CONTENT_REFUSED' } },
+  });
+  const rowText = textOf(row);
+  assert.match(rowText, /审核/);
+  assert.match(rowText, /CONTENT_REFUSED/, 'the code stays visible for support');
+});
+
+test('the failure node reads the turn endings the shipped row reads', () => {
+  const error = bundle.turnErrorStateOf({ kind: 'error', error: { message: 'boom', code: 'SERVER' } });
+  assert.deepEqual(error, { message: 'boom', code: 'SERVER' });
+  const signedOut = bundle.turnErrorStateOf({
+    kind: 'aborted',
+    reason: { kind: 'hook', reason: 'deepseek-account/signed-out' },
+  });
+  assert.equal(signedOut.code, 'ACCOUNT_SIGNED_OUT');
+  assert.equal(bundle.turnErrorStateOf({ kind: 'aborted', reason: { kind: 'user' } }), undefined, 'a user stop is not a failure');
+  assert.equal(bundle.turnErrorStateOf({ kind: 'completed' }), undefined);
+  assert.equal(bundle.turnErrorStateOf({ kind: 'interrupted' }).code, 'INTERRUPTED');
 });
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
