@@ -840,5 +840,58 @@ test('a fuzzy pass says it was a maybe', () => {
   assert.match(bundle.guardWords(state, ZH).primary, /疑似/);
   assert.equal(bundle.guardDetailLines(state, ZH).some((line) => line.wide), true, 'the answer is still shown');
 });
+test('a sent message keeps the composer formatting because the bubble is delegated', () => {
+  // The bug: the row rendered the raw text, so a mention came back as "@C:\…\file.ts" while
+  // the composer still showed the blue name. The shipped user-content factory is what knows
+  // how to draw mentions, quotes and file cards, so the row must hand the text to it.
+  const calls = [];
+  const node = {
+    kind: 'user',
+    data: {
+      seq: 41,
+      content: [{ type: 'text', text: '看看 @D:\\work\\a.ts 这段' }],
+      source: { kind: 'user' },
+    },
+  };
+  const props = {
+    node,
+    sessionId: 's-mention',
+    t: (key) => key,
+    loadImage: () => undefined,
+    renderFactorySlot: (name, payload) => {
+      calls.push({ name, payload });
+      return { type: 'factory', slot: name };
+    },
+  };
+  const surface = {
+    displayFor: () => ({ superseded: false, text: '看看 @D:\\work\\a.ts 这段' }),
+    versionsFor: () => [{ text: '看看 @D:\\work\\a.ts 这段', seq: 41 }],
+    selectedIndex: () => 0,
+    applyVisibility: () => {},
+    subscribe: () => () => {},
+    chainFor: () => [],
+  };
+  const row = bundle.UserMessageNodeView({ ...props, surface });
+  assert.equal(calls.length, 1, 'one factory call for the bubble');
+  assert.equal(calls[0].name, 'conversation.chat.user.content');
+  assert.equal(calls[0].payload.content.text, '看看 @D:\\work\\a.ts 这段', 'the mention text is handed over verbatim');
+  assert.deepEqual(calls[0].payload.content.attachments, [], 'the attachment row stays separate');
+  assert.ok(row !== null && row !== undefined, 'the row still renders');
+});
+
+test('without the factory the row still shows its text', () => {
+  // Older hosts do not hand node renderers a factory; the fallback keeps the message readable.
+  const node = { kind: 'user', data: { seq: 42, content: [{ type: 'text', text: '纯文本' }], source: { kind: 'user' } } };
+  const surface = {
+    displayFor: () => ({ superseded: false, text: '纯文本' }),
+    versionsFor: () => [{ text: '纯文本', seq: 42 }],
+    selectedIndex: () => 0,
+    applyVisibility: () => {},
+    subscribe: () => () => {},
+    chainFor: () => [],
+  };
+  const row = bundle.UserMessageNodeView({ node, sessionId: 's-plain', t: (key) => key, surface });
+  assert.match(textOf(row), /纯文本/);
+});
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
