@@ -896,5 +896,36 @@ test('without the factory the row still shows its text', () => {
   const row = bundle.UserMessageNodeView({ node, sessionId: 's-plain', t: (key) => key, surface });
   assert.match(textOf(row), /纯文本/);
 });
+test('a host that owns turn-error outright still gets both composer switches', () => {
+  // The shipped chat plugin registers its own `turn-error` Definition, and the registry
+  // rejects a second one — an unguarded duplicate registration took the switches down with
+  // it (they disappeared from the composer). Both must survive that refusal.
+  const kinds = [];
+  const slots = [];
+  const context = {
+    get: () => undefined,
+    effect: (fn) => { const dispose = fn(); return dispose ?? (() => {}); },
+    slots: {
+      inject: (name, factory) => { try { return factory(); } catch (error) { throw error; } },
+      register: (spec, view) => { slots.push({ spec, view }); return () => {}; },
+    },
+  };
+  const conversation = {
+    events: {
+      register: (definition) => {
+        if (definition.kind === 'turn-error') throw new Error('conversation Definition "turn-error" is already registered');
+        kinds.push(definition.kind);
+        return () => {};
+      },
+    },
+  };
+  context.get = (name) => (name === 'uiConversation' ? conversation : undefined);
+  assert.doesNotThrow(() => bundle.apply(context));
+  const ids = slots.map(({ spec }) => spec.id ?? spec.key).filter(Boolean);
+  assert.ok(ids.includes('refusal-policy'), 'the approval switch is registered');
+  assert.ok(ids.includes('refusal-disguise'), 'the disguise switch is registered');
+  assert.ok(ids.includes('refusal-session-capture'), 'the session capture is registered');
+  assert.equal(kinds.includes('turn-error'), false, 'the host kept ownership of that row');
+});
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
