@@ -8,3 +8,4 @@ import "./presets.test.mjs";
 import "./ask.test.mjs";
 import "./disguise.test.mjs";
 import "./bubble-width.test.mjs";
+import "./installer.test.mjs";
