@@ -876,6 +876,9 @@ test('a sent message keeps the composer formatting because the bubble is delegat
   assert.equal(calls[0].name, 'conversation.chat.user.content');
   assert.equal(calls[0].payload.content.text, '看看 @D:\\work\\a.ts 这段', 'the mention text is handed over verbatim');
   assert.deepEqual(calls[0].payload.content.attachments, [], 'the attachment row stays separate');
+  // The pipeline only resolves a mention into its chip when the row is interactive; a false
+  // here is exactly what left the sent bubble showing the raw path.
+  assert.equal(calls[0].payload.interactive, true, 'a durable row is interactive');
   assert.ok(row !== null && row !== undefined, 'the row still renders');
 });
 
