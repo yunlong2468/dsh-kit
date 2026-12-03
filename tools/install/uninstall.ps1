@@ -80,7 +80,10 @@ if ($null -ne $json.dsh.profile.bundles) {
     if ($json.dsh.profile.PSObject.Properties.Name -contains 'bundles') { $json.dsh.profile.bundles = $kept }
     else { $json.dsh.profile | Add-Member -MemberType NoteProperty -Name bundles -Value $kept -Force }
 }
-$json | ConvertTo-Json -Depth 100 | Set-Content -Path $profilePkg -Encoding UTF8 -NoNewline
+# Write UTF-8 **without** a BOM. Windows PowerShell's Set-Content adds one when asked for
+# UTF8, and DSH parses this file with a reader that does not strip it — a BOM here crashes
+# the host at startup (DesktopHostFatalError: Unexpected token).
+[System.IO.File]::WriteAllText($profilePkg, ($json | ConvertTo-Json -Depth 100), (New-Object System.Text.UTF8Encoding($false)))
 Write-Ok '两个包已从 dependencies 与 bundles 中移除'
 
 if ($Purge) {

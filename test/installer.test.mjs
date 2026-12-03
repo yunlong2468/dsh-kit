@@ -83,5 +83,27 @@ test('the installer skips development leftovers when copying', () => {
   assert.match(script, /'\.git', 'node_modules', 'dist', 'backups'/);
 });
 
+test('the installer writes the profile without a BOM, and a fix script can repair one', () => {
+  // A customer's host crashed on startup with:
+  //   DesktopHostFatalError: Unexpected token '', "{ ... " is not valid JSON
+  // because `Set-Content -Encoding UTF8` (Windows PowerShell 5.1) prepends a BOM, and DSH
+  // parses that file with a reader that does not strip it.
+  const install = read('install.ps1');
+  assert.match(install, /\[System\.IO\.File\]::WriteAllText\(\$profilePkg/, 'written through the .NET writer');
+  assert.match(install, /UTF8Encoding\(\$false\)/, 'that writer is told to emit no BOM');
+  assert.doesNotMatch(install, /Set-Content[^\n]*-Encoding UTF8/, 'Set-Content would reintroduce the BOM');
+  const uninstall = read('uninstall.ps1');
+  assert.match(uninstall, /UTF8Encoding\(\$false\)/);
+  assert.doesNotMatch(uninstall, /Set-Content[^\n]*-Encoding UTF8/);
+
+  // The repair script a customer runs when the host no longer starts.
+  const fix = read('fix-bom.ps1');
+  assert.match(fix, /0xEF, 0xBB, 0xBF/);
+  assert.match(fix, /ReadAllBytes/);
+  assert.match(fix, /WriteAllBytes/);
+  assert.match(fix, /bak-bom-/, 'it keeps a copy of what it changes');
+  assert.match(read('修复配置BOM.cmd'), /fix-bom\.ps1/);
+});
+
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
