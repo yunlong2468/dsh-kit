@@ -100,5 +100,31 @@ test('the bundle still loads and ships the panel styles', () => {
   }
 });
 
+test('the panel actually renders (a blank tab is the failure this catches)', () => {
+  // The first version of the panel rendered nothing: a helper it called lived inside apply,
+  // so the view threw on its first render and the tab body stayed blank — with no error in
+  // any log. Rendering it here against a stubbed React keeps that from shipping again.
+  const slots = [];
+  const context = {
+    slots: {
+      inject: (_name, callback) => callback(),
+      register: (spec) => { slots.push(spec); return () => {}; },
+    },
+    locale: undefined,
+    sessions: {},
+    effect: (factory) => { const dispose = factory(); return typeof dispose === 'function' ? dispose : () => {}; },
+    get: (name) => (name === 'uiConversation' ? { events: { register: () => () => {} } } : undefined),
+  };
+  bundle.apply(context);
+  const panel = bundle.IntentSettingsPanel();
+  assert.ok(panel !== null && panel !== undefined, 'panel returns an element');
+  const rendered = JSON.stringify(panel);
+  for (const section of ['判定参数', '执行证据（当前会话）', '开发者信息']) {
+    assert.ok(rendered.includes(section), `section "${section}" present`);
+  }
+  assert.equal(bundle.IntentTabGate(), null, 'the gate itself renders nothing');
+  assert.ok(slots.some((spec) => spec.id === 'intent-tab-gate'), 'gate is registered on the dock');
+});
+
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
 if (failures.length > 0) process.exitCode = 1;
