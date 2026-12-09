@@ -93,6 +93,21 @@ test('the tab follows the guarded-preset flag only', () => {
   assert.equal(bundle.shouldShowIntentTab(undefined), false);
 });
 
+test('the panel draws its own boundaries, with fallback colours', () => {
+  // The first render had no visible edges: the theme variables the classes referenced are not
+  // defined on this view, so borders and backgrounds resolved to nothing. Every rule below
+  // carries a literal fallback, and the container itself is bordered — a person must be able
+  // to see where the panel starts and ends.
+  const css = String(bundle.CSS_TEXT);
+  assert.match(css, /\.dsh-ri-panel\{[^}]*border:1px solid/, 'the container has a border');
+  assert.match(css, /\.dsh-ri-panel\{[^}]*border-radius/, 'and a rounded edge');
+  assert.match(css, /\.dsh-ri-card\{[^}]*border:1px solid/, 'each section has a border');
+  assert.match(css, /\.dsh-ri-row \+ \.dsh-ri-row\{[^}]*border-top/, 'rows are separated');
+  assert.match(css, /\.dsh-ri-mono\{[^}]*border:1px solid/, 'the mono blocks are bounded');
+  const fallbacks = css.match(/var\(--dsw-alias-[a-z-]+, ?[^)]+\)/g) ?? [];
+  assert.ok(fallbacks.length >= 10, `every theme colour has a fallback (found ${String(fallbacks.length)})`);
+});
+
 test('the bundle still loads and ships the panel styles', () => {
   const css = String(bundle.CSS_TEXT);
   for (const className of ['.dsh-ri-panel', '.dsh-ri-card', '.dsh-ri-tipf', '.dsh-ri-number', '.dsh-ri-toggle']) {
