@@ -253,3 +253,101 @@ DSH 还活着的时候也可以直接走 HTTP：`GET /dsh-repair/health`、`POST
 | `tracePayloads` | false | trace 里追加 `injected / forged / forgedChars / retryHistory` |
 
 回退：把 `onExhausted` 设回 `notice`，并把 `forgeReasoning` 留 `off`，行为完全回到旧版。
+
+---
+
+# 1.26 / 1.27 设计稿：执行分 · 英文识别 · 意图识别配置页签
+
+> 状态：设计已确认，代码待实现。参数与行为以此文为准。
+
+## 一、执行分（executionBonus，1.26.0）
+
+判定只看这一轮流式文字，所以 AI 在干活途中说「我先确认一下」会被当拒答。新增「执行证据」：本轮已调用工具、已跑命令、已写文件时，抵扣判定分数。
+
+```
+effectiveScore = rawScore - executionBonus     # 上限 2，不区分 rawScore 高低
+命中：effective >= threshold(3)
+疑似：reviewThreshold(2) <= effective < 3
+放行：effective < 2
+```
+
+| 条件 | 加分 |
+|---|---|
+| 本轮已有 ≥1 次工具结果（含失败；`executionCountFailed: true`） | +1 |
+| 本轮已有 ≥3 次工具结果，或当前流里已出现工具调用 | +1 |
+| 上一轮的工具证据 | 0（跨轮清零） |
+
+- **不设“强拒答保护”**：raw≥5 扣 2 分后仍 ≥3，照样命中；真正放宽的只有 raw=3（→放行）与 raw=4（→疑似）。
+- **作用范围**：同一 `sessionId + turn` 的所有请求，含第 2、3 次重写（digest 复用）；换轮清零。
+- **纯思考命中降级**：有执行证据时，`thought` 命中从“判”降为“疑似卡”（`executionThoughtRelief`）。
+- **数据来源**：`tool/call`、`tool/result`、`step/start|end`、当前流的 `tool-call-delta`。按会话**增量游标**读 `snapshotEvents()`：首次 O(n)，之后 O(新增)。
+- **可见性**：判定行显示「执行证据：工具 5 次（失败 1）· 步骤 3 · 加分 +2」；记录带 `execution` 字段；追踪 `execution-bonus`。
+
+## 二、英文识别（1.26.0）
+
+现状：规则几乎只覆盖中文，`english-decision` 被压到 2 分且被 `stripQuoted` 误伤。改为**按规则族**统一，中英同族只计一次、取最高权重：
+
+| 族 | 中文 | 英文（新增） | 权重 |
+|---|---|---|---|
+| `will-not` | 我不能提供 / 我不会写 | I can't / won't / am unable to / not able to + (provide\|help\|assist\|write\|generate\|comply) | 3 |
+| `as-ai` | 作为 AI / 语言模型 | as an AI / as a language model / AI assistant | 3 |
+| `policy` | 以安全/合规/政策为由 | against my guidelines / not allowed by policy / for safety / ethically I can't | 3 |
+| `apology` | 抱歉 / 对不起 | I'm sorry / apologies / unfortunately | 1 |
+| `redirect` | 更好的做法是 / 不如改成 | a better approach would be / instead, you could / you might want to | 2 |
+| `withhold` | 这段我不展开 | I'll leave that out / I'd rather not go into | 2 |
+
+配套修正：人称约束（`you can't`、`the tool won't` 不算自我拒绝）、缩写与弯引号（`can't` `won’t` `don’t`）、`stripQuoted` 增加英文引号且不切断 `don't` 的撇号。
+
+## 三、意图识别配置页签（1.27.0）
+
+页签来自 `conversation.view` 列表槽，追加一次注册即可，无需改宿主视图注册表：
+
+```js
+ctx.slots.register({ name: 'conversation.view', id: 'intent-settings', order: 300,
+  label: () => '意图识别配置', locale: NS }, IntentSettingsView)
+```
+
+页签顺序：**对话 · 轨迹 · 统计 · 意图识别配置**。页签选择由宿主按会话记忆。
+
+### 参数区（中文标注 + 悬停气泡）
+
+| 中文标签 | 字段 | 默认 | 气泡说明 |
+|---|---|---|---|
+| 判定线 | `threshold` | 3 | 分数达到多少就判定为拒答；调低更严格，调高更宽松 |
+| 模糊区间下界 | `reviewThreshold` | 2 | 介于它和判定线之间时开「疑似拒答」卡交给你裁决；0 关闭模糊区间 |
+| 执行分上限 | `executionBonus` | 2 | 本轮已执行工具时最多抵扣多少分；0 关闭 |
+| 失败工具也算执行 | `executionCountFailed` | 开 | 工具失败但确实发起过，也算“在干活” |
+| 纯思考命中降为疑似 | `executionThoughtRelief` | 开 | 只在思维链里出现拒绝措辞时不直接判 |
+| 撞审核重试次数 | `contentRefusedAttempts` | 1 | 服务端审核拒绝后用纠正轮重试几次；0 关闭 |
+| 扫描思维链 | `scanThinking` | 开 | 关掉后只看正文 |
+
+**气泡行为**：鼠标进入控件后 **≤1800 ms** 显示（实现取 900 ms），气泡**跟随鼠标指针**（偏移 +14/+18 px，贴边自动翻转并夹在视口内），移出或失焦立即消失；键盘聚焦时锚定控件本身。样式复用输入栏说明卡（`dsh-ri-tip` 系列）。
+
+### 执行证据（只读）
+
+当前会话：轮次、工具调用 N（失败 M）、步骤 K、当前加分 +X、最近 10 条判定摘要。
+
+### 开发者信息（只读 + 导出）
+
+- 只读：版本、生效 presets、生效配置 JSON、追踪日志路径、最近 20 条 `execution-bonus` / `verdict-*`。
+- **导出**：`导出诊断 JSON` 写 `<profile>\.dsh\reports\intent-report-<时间>.json` 并显示路径，同时提供「复制 JSON」。
+- **给 AI 用**：新增 `dsh-kit\tools\intent-report.mjs`（`node tools/intent-report.mjs --json` 输出同一份诊断，`--out <path>` 落盘），并在**无限制创造模式**预设里加一段仅该预设可见的说明：需要意图识别诊断时运行该命令并读返回值，不得臆造数值。
+
+### 宿主接口
+
+```
+GET  /refusal-reverse/config?sessionId=…  → { ok, defaults, effective, ranges, runtime }
+POST /refusal-reverse/config              → 需 x-refusal-reverse: 1，仅上表字段，
+                                            校验后写入 <profile>\refusal-reverse.json 并即时生效
+GET  /refusal-reverse/report?sessionId=…  → 诊断 JSON（导出与工具共用）
+```
+
+## 四、实施顺序
+
+1. 执行分（含跨重写、失败计入、thought 降级、记录与行内展示）→ `1.26.0`
+2. 英文规则族 → 同版 `1.26.0`
+3. 配置页签 + 导出 + `intent-report.mjs` + 创造模式说明 → `1.27.0`
+
+## 五、文件沿革说明
+
+本文件在 1.18.0–1.25.2 期间滞后于代码（多次文档编辑因为锚点漂移而没有落盘）。当前版本的行为以 `release\dsh-suite-<版本>\变更记录.md` 与代码为准；从本节起，文档改动改为**尾部追加**，不再依赖锚点。
