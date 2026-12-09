@@ -93,6 +93,25 @@ test('the tab follows the guarded-preset flag only', () => {
   assert.equal(bundle.shouldShowIntentTab(undefined), false);
 });
 
+test('the boolean control is the composer switch, not a pill', () => {
+  // Same 34×18 track, same 14 px knob, same data-on contract: the panel must read as the
+  // same kind of control as 审批 / 伪装.
+  const field = { key: 'executionCountFailed', label: '失败工具也算执行', tip: '提示', type: 'boolean', default: true };
+  const rendered = bundle.IntentField({ field, value: true, onChange: () => {} });
+  const valueCell = rendered.children.find((child) => child?.props?.className === 'dsh-ri-value');
+  assert.ok(valueCell, 'the row has a value cell');
+  const control = valueCell.children[0];
+  assert.equal(control.props.className, 'dsh-ri-switch');
+  assert.equal(control.props['data-on'], 'true');
+  assert.equal(control.props.role, 'switch');
+  assert.equal(control.children[0].props.className, 'dsh-ri-switchKnob');
+  assert.equal(valueCell.children[1].children[0], '开');
+  const off = bundle.IntentField({ field, value: false, onChange: () => {} });
+  const offCell = off.children.find((child) => child?.props?.className === 'dsh-ri-value');
+  assert.equal(offCell.children[0].props['data-on'], 'false');
+  assert.equal(offCell.children[1].children[0], '关');
+});
+
 test('the panel draws its own boundaries, with fallback colours', () => {
   // The first render had no visible edges: the theme variables the classes referenced are not
   // defined on this view, so borders and backgrounds resolved to nothing. Every rule below
