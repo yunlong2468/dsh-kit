@@ -422,3 +422,27 @@ GET  /refusal-reverse/report?sessionId=…  → 诊断 JSON（导出与工具共
 第七节保留为将来方案，实施前需重新确认「下游是否按英文小节标题解析」。
 
 1.26.0 范围收敛为：**执行分 + 英文识别**；1.27.0 范围不变（配置页签、导出、intent-report 工具、创造模式说明）。
+
+## 九、1.26.0 已实现（执行分 + 英文识别）
+
+执行分：
+- 新增配置 `executionBonus: 2`、`executionCountFailed: true`、`executionThoughtRelief: true`；
+- `toolDigestOf(session)`：按会话增量游标读 `tool/call`、`tool/result`、`step/start`，换轮清零；
+- `executionCreditOf(cfg, digest, live)`：1 次结果 +1；3 次结果或当前流已发起工具调用再 +1；上限 `executionBonus`；
+- `gate(..., execution)`：`effective = raw - bonus`，命中看 `effective >= threshold`，疑似看 `effective >= reviewThreshold`；
+  纯思考命中在 `executionThoughtRelief` 下会降级为疑似；
+- 记录与追踪：`score`（有效分）、`rawScore`、`execution{calls,results,failed,steps,bonus}`；
+  判定行新增「原始分（执行分抵扣前）」与「执行证据：工具调用 N 次 · 结果 N 次（失败 M）· 步骤 K · 抵扣 +X」；
+- 同一 session+turn 的所有请求（含第 2、3 次重写）共用 digest。
+
+英文识别：
+- 规则带 family，中英同族去重取最高权重（`抱歉 + I can't` 只算 1 + 3）；
+- 新增英文规则：`en-refusal-verb`、`en-wont-write`、`en-decline`、`en-cant-help-with`、`en-not-comfortable`、
+  `en-as-ai`、`en-policy`、`en-not-permitted`、`en-safety-grounds`、`en-apology`、`en-better-approach`、
+  `en-you-could`、`en-rather-not`、`en-leave-out`、`en-meta-disclaimer`、`en-partial-withhold`；
+- 人称约束：英文拒答要求第一人称（`you can't`、`the tool won't` 不算）；
+- 缩写与弯引号：`can't / won’t / don’t` 均命中；`stripQuoted` 改为只在真引用时剥离单引号，不再吃掉 `don't`；
+- 思考链英文判据要求第一人称（`the parser should refuse…` 不算）。
+
+测试：新增 `test/execution-bonus.test.mjs` 15 项（阈值矩阵、跨轮隔离、失败计入、流内工具、增量读取、
+thought 降级、英文族、人称、弯引号、引用、缩写）。全套 211 项通过。
