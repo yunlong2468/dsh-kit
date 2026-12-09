@@ -12,3 +12,4 @@ import "./installer.test.mjs";
 import "./execution-bonus.test.mjs";
 import "./settings.test.mjs";
 import "./intent-panel.test.mjs";
+import "./plugin-wiring.test.mjs";
