@@ -446,3 +446,32 @@ GET  /refusal-reverse/report?sessionId=…  → 诊断 JSON（导出与工具共
 
 测试：新增 `test/execution-bonus.test.mjs` 15 项（阈值矩阵、跨轮隔离、失败计入、流内工具、增量读取、
 thought 降级、英文族、人称、弯引号、引用、缩写）。全套 211 项通过。
+
+## 十、1.27.0 已实现（配置页签 · 导出 · 命令行 · 创造模式说明）
+
+页签：
+- `conversation.view` 动态注册：当前会话预设属于三个守护预设才出现（`shouldShowIntentTab`），
+  会话切换时注册/注销；顺序 对话(0) · 轨迹 · 统计 · 意图识别配置(300)。
+
+面板：
+- 参数来自宿主 `FIELDS`（中文标签 + 中文气泡说明 + 范围 + 默认值），客户端不硬编码；
+- 悬停气泡：**900 ms** 后出现（预算 ≤1800 ms），位置跟随鼠标（+14/+18，贴边翻转、夹在视口内），
+  失焦/移出立即消失；纯函数 `tipPosition` 有测试；
+- 执行证据：轮次、工具调用/结果/失败、步骤、当前加分，以及最近 10 条判定（有效分/原始分/抵扣）；
+- 开发者信息：版本、presets、生效配置 JSON、追踪文件、最近判定、命令行提示；
+- 导出：浏览器下载 `intent-report-<时间>.json`，另有「复制 JSON」。
+
+宿主接口：
+- `GET /refusal-reverse/config?sessionId=` → `{ ok, fields, active, presets, effective, runtime }`；
+- `POST /refusal-reverse/config`（需 `x-refusal-reverse: 1`）→ 校验、写入 `<profile>/refusal-reverse.json`、即时生效；
+- `GET /refusal-reverse/report?sessionId=` → 导出与命令行共用的诊断 JSON（`schema: dsh-kit/intent-report@1`）；
+- 启动时恢复持久化参数（`settings-restored`），与审批开关共用同一文件、互不覆盖。
+
+命令行：`tools/intent-report.mjs`（`--json` / `--out` / `--url` / `--session`）；
+宿主不可达时退回读文件并在 `note` 里说明只有持久化值。
+
+创造模式：新增插件 `@local/dsh-kit/preset-intent-note`，**只挂在 `preset-cordis-unrestricted`**，
+注入「读取意图识别诊断」小节：先读真实数据、字段含义、不得编造数字。
+
+测试：`test/settings.test.mjs` 8 项（schema 中文、校验、落盘恢复、鉴权、导出、默认值）、
+`test/intent-panel.test.mjs` 5 项（气泡时延与翻转、页签 spec、预设门控、样式）。全套 224 项通过。

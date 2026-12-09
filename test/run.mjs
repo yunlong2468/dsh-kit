@@ -10,3 +10,5 @@ import "./disguise.test.mjs";
 import "./bubble-width.test.mjs";
 import "./installer.test.mjs";
 import "./execution-bonus.test.mjs";
+import "./settings.test.mjs";
+import "./intent-panel.test.mjs";

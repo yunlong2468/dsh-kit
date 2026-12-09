@@ -451,6 +451,8 @@
           # 中文思维链与中文回答；英文只留在工具、命令、代码、路径、日志原文里。
           - id: preset-language
             name: '@local/dsh-kit/preset-language'
+          - id: preset-intent-note
+            name: '@local/dsh-kit/preset-intent-note'
 
 # Host rows.
 

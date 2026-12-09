@@ -1,0 +1,104 @@
+/**
+ * The tuning tab: who sees it, where its hover card goes, and what it renders.
+ *
+ * The tab lives in the same conversation view list as 对话 / 轨迹 / 统计, but only while the
+ * open session runs under one of the guarded presets — the list itself carries no session
+ * context, so the entry is added and removed as the session changes. The hover card must
+ * appear within 1.8 s next to the pointer (spec), which is why its delay and placement are
+ * pure values a test can check without a browser.
+ *
+ * Run: node test/run.mjs
+ * @module test/intent-panel.test
+ */
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+let passed = 0;
+const failures = [];
+/**
+ * Register and run one check.
+ * @param {string} name - what it proves.
+ * @param {() => void} fn - body.
+ */
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log(`ok   ${name}`);
+  } catch (error) {
+    failures.push(name);
+    console.error(`FAIL ${name}: ${error.message}`);
+  }
+}
+
+/** Minimal React surface: the module under test only builds elements. */
+const React = {
+  createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+  Fragment: 'Fragment',
+  memo: (component) => component,
+  useRef: (value) => ({ current: value }),
+  useState: (value) => [typeof value === 'function' ? value() : value, () => {}],
+  useEffect: () => {},
+  useMemo: (factory) => factory(),
+  useCallback: (factory) => factory,
+  useReducer: (reducer, initial) => [initial, () => {}],
+};
+const requireStub = (id) => {
+  if (id === 'react') return React;
+  throw new Error(`unexpected require: ${id}`);
+};
+
+/** Load the bundle exactly as the client module loader does. */
+function loadBundle() {
+  const source = readFileSync(new URL('../lib/message-edit/client.js', import.meta.url), 'utf8');
+  const entries = [];
+  const windowStub = { __ModuleLoader__: { load: (entry) => { entries.push(entry); } } };
+  new Function('window', 'require', source)(windowStub, requireStub);
+  assert.equal(entries.length, 1, 'one client module entry');
+  return entries[0].factory(requireStub);
+}
+
+const bundle = loadBundle();
+
+test('the hover card appears within 1.8 s of the pointer resting', () => {
+  assert.equal(bundle.INTENT_TIP_DELAY_MS, 900);
+  assert.ok(bundle.INTENT_TIP_DELAY_MS <= 1800);
+});
+
+test('the card sits below-right of the pointer and flips inside the window', () => {
+  assert.deepEqual(bundle.tipPosition(100, 100, 1280, 800), { left: 114, top: 118 });
+  // Near the right edge it moves back instead of overflowing.
+  const right = bundle.tipPosition(1260, 100, 1280, 800);
+  assert.ok(right.left + 300 <= 1280, `left ${String(right.left)}`);
+  // Near the bottom edge it moves up.
+  const bottom = bundle.tipPosition(100, 790, 1280, 800);
+  assert.ok(bottom.top + 96 <= 800, `top ${String(bottom.top)}`);
+  // Never negative.
+  assert.deepEqual(bundle.tipPosition(-50, -50, 1280, 800), { left: 8, top: 8 });
+});
+
+test('the tab is the fourth one and carries the Chinese label', () => {
+  const spec = bundle.intentTabSpec();
+  assert.equal(spec.name, 'conversation.view');
+  assert.equal(spec.id, 'intent-settings');
+  assert.equal(spec.order, 300, 'after 对话(0), 轨迹 and 统计');
+  assert.equal(spec.label(), '意图识别配置');
+});
+
+test('the tab follows the guarded-preset flag only', () => {
+  assert.equal(bundle.shouldShowIntentTab({ ok: true, active: true }), true);
+  assert.equal(bundle.shouldShowIntentTab({ ok: true, active: false }), false);
+  assert.equal(bundle.shouldShowIntentTab({ ok: false, active: true }), false);
+  assert.equal(bundle.shouldShowIntentTab(undefined), false);
+});
+
+test('the bundle still loads and ships the panel styles', () => {
+  const css = String(bundle.CSS_TEXT);
+  for (const className of ['.dsh-ri-panel', '.dsh-ri-card', '.dsh-ri-tipf', '.dsh-ri-number', '.dsh-ri-toggle']) {
+    assert.ok(css.includes(className), `${className} is styled`);
+  }
+});
+
+console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);
+if (failures.length > 0) process.exitCode = 1;
