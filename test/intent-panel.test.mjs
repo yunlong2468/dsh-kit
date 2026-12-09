@@ -93,6 +93,20 @@ test('the tab follows the guarded-preset flag only', () => {
   assert.equal(bundle.shouldShowIntentTab(undefined), false);
 });
 
+test('the panel never extends into the host resize strip', () => {
+  // The transcript column has a 10 px col-resize strip 24 px outside it (dragging it changes
+  // the content width, and the composer with it). A panel wider than the column parks its own
+  // border beside that strip, so hovering the border starts a drag — which is exactly what a
+  // person reported. The panel must therefore track the column, not set its own 860 px cap.
+  const css = String(bundle.CSS_TEXT);
+  const panelRule = /\.dsh-ri-panel\{([\s\S]*?)\}/.exec(css);
+  assert.ok(panelRule, 'the panel rule exists');
+  const body = panelRule[1];
+  assert.match(body, /width:100%/, 'fills the column');
+  assert.match(body, /max-width:100%/, 'adds no cap of its own');
+  assert.doesNotMatch(body, /max-width:8\d\dpx/, 'no wide fixed cap');
+});
+
 test('the boolean control is the composer switch, not a pill', () => {
   // Same 34×18 track, same 14 px knob, same data-on contract: the panel must read as the
   // same kind of control as 审批 / 伪装.
