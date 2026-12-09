@@ -93,6 +93,14 @@ test('the tab follows the guarded-preset flag only', () => {
   assert.equal(bundle.shouldShowIntentTab(undefined), false);
 });
 
+test('the host width strip is hidden while this view is open', () => {
+  // 轨迹 and 统计 have no resize strip; neither should the tuning tab. The rule is scoped with
+  // :has() to the panel's own presence, and matches the hashed CSS-module class name.
+  const css = String(bundle.CSS_TEXT);
+  assert.match(css, /body:has\(\.dsh-ri-panel\) \[class\*="widthHandle"\]\{[^}]*display:none/, 'strip hidden while the panel is mounted');
+  assert.match(css, /!important/, 'wins over the module rule');
+});
+
 test('the panel never extends into the host resize strip', () => {
   // The transcript column has a 10 px col-resize strip 24 px outside it (dragging it changes
   // the content width, and the composer with it). A panel wider than the column parks its own
