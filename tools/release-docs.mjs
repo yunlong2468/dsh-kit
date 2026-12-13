@@ -1,0 +1,184 @@
+/**
+ * Generate 安装说明.md, 变更记录.md and SHA256SUMS.txt for a release folder.
+ *
+ * Kept in the kit (not written ad hoc in a shell) because the documents are long, contain
+ * inline code and must stay stable: one source, one command.
+ *
+ * Usage: node tools/release-docs.mjs release/dsh-suite-1.27.0
+ */
+
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+
+const target = resolve(process.argv[2] ?? '');
+if (target === '') throw new Error('usage: node tools/release-docs.mjs <release folder>');
+const version = JSON.parse(readFileSync(join(target, 'dsh-kit/package.json'), 'utf8')).version;
+const repairVersion = JSON.parse(readFileSync(join(target, 'dsh-repair/package.json'), 'utf8')).version;
+
+const install = `# DSH 增强套件 ${version} 安装说明
+
+本发行包包含两个插件包（DeepSeek Harness 本地 bundle）：
+
+| 包 | 版本 | 作用 |
+|---|---|---|
+| \`dsh-kit\` | ${version} | 三个模式（严格指令 / 无限制 PTC / 无限制创造）+ 消息编辑 + **意图识别**（判定、裁决、执行分、配置面板）+ **伪装** + 提示词编辑 |
+| \`dsh-repair\` | ${repairVersion} | 兜底修复：会话界面里的「🔧 修复」药丸（可拖拽贴边、贴边自动收成小圆点）、安全模式拉杆、备份与还原、去 BOM、诊断 |
+
+> 图文版步骤见 \`安装步骤说明\` 目录（9 张图）。
+
+## 方式一：一键安装（推荐）
+
+**双击 \`一键安装.cmd\`**（或把整个发行文件夹拖到它上面）：
+
+1. 把 \`dsh-kit\` / \`dsh-repair\` 复制到 \`%USERPROFILE%\\.dsh\\plugins\`（跳过 \`.git\`、\`node_modules\`、日志）；
+2. 在 profile 的 \`package.json\` 里写入两条 \`link:\` 依赖 + 两条 bundles 条目（写入前备份 \`package.json.bak-<时间>\`）；
+3. 试一次应用自带 pnpm，找不到就跳过。
+
+全程由 Windows 执行，**不联网、不经 AI 审查**，写出的 JSON 不带 BOM。装完**完全退出 DSH 再启动**。
+
+## ⚠ 启动失败 / 提示「Unexpected token / is not valid JSON」
+
+profile 的 \`package.json\` 开头带了 UTF-8 BOM 时会这样。**双击 \`修复配置BOM.cmd\`** 即可修好（按字节去 BOM，
+保留 \`*.bak-bom-<时间>\` 备份）。${version} 的安装器已写入不带 BOM 的 UTF-8，新装不会再出现。
+
+## 方式二：手动安装（三步）
+
+1. 把两个文件夹放到固定位置，例如 \`D:\\dsh-plugins\\dsh-kit\`、\`D:\\dsh-plugins\\dsh-repair\`；
+2. 编辑 \`%USERPROFILE%\\.dsh\\profiles\\desktop\\package.json\`：\`dependencies\` 加两条 \`link:\`，\`dsh.profile.bundles\` 末尾加两条；
+3. 重启 DSH（不生效再跑一次 pnpm install）。
+
+> 用记事本保存时选「UTF-8」，**不要**选「UTF-8 带 BOM」。
+
+## 装好之后应看到
+
+- 会话界面右下角「🔧 修复」药丸（可拖拽贴边、贴边自动收成小圆点）；
+- 模式列表里三个无限制模式；
+- 三个模式里，输入栏「完全权限」右侧出现「审批」「伪装」两个拉杆（悬停 1 秒显示说明）；
+- 上方页签多出**「意图识别配置」**（只在三个模式下显示）。
+
+## 意图识别配置页签
+
+| 区块 | 内容 |
+|---|---|
+| 判定参数 | 判定线、模糊区间下界、执行分上限、失败工具也算执行、纯思考命中降为疑似、撞审核重试次数、扫描思维链；中文标签 + 悬停气泡（1 秒内出现，跟随鼠标） |
+| 执行证据 | 当前会话的轮次、工具调用/结果/失败、步骤、当前加分、最近 10 条判定（有效分 / 原始分 / 抵扣） |
+| 开发者信息 | 版本、生效预设、生效配置 JSON、追踪文件、最近判定；「导出诊断 JSON」「复制 JSON」 |
+
+- 保存后下一次请求即生效，值写入 \`<profile>\\refusal-reverse.json\`，重启后自动恢复；
+- 开关样式与输入栏的审批/伪装一致（拉杆）；
+- 该页不显示正文宽度拖拽条，也不会因为拖动改变输入框宽度。
+
+## 执行分是什么
+
+判定只看这一轮流式文字，AI 在干活途中说「我先确认一下」会被误判为拒答。本轮已经调用过工具时，判定分数最多抵扣 2 分：
+
+\`\`\`
+effective = 原始分 - 执行分
+命中: effective >= 3    疑似: 2 <= effective < 3    放行: effective < 2
+\`\`\`
+
+- 1 次工具结果 +1；3 次结果或当前流里已发起工具调用再 +1；上限 2；
+- 工具失败也算执行证据（可关）；上一轮证据不计；同一轮多次重写共享同一份证据；
+- 拒绝措辞只出现在思维链里时，有执行证据就降为「疑似卡」，不直接判。
+
+## 两个拉杆
+
+| 拉杆 | 开 | 关 |
+|---|---|---|
+| 审批 | 命中判定先问你（丢弃并重写 / 放行），超时按丢弃 | 命中直接丢弃并重写 |
+| 伪装 | 请求去掉 harness 身份（\`user-agent\` 换普通客户端、删除 \`x-deepseek-harness-*\`） | 原样发送 |
+
+## 给 AI 读诊断
+
+\`\`\`
+node <dsh-kit 目录>/tools/intent-report.mjs --json
+node <dsh-kit 目录>/tools/intent-report.mjs --out reports/intent.json
+node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/refusal-reverse/report
+\`\`\`
+
+无限制创造模式里已内置说明：需要解释某次判定时先读这份数据，不得编造数值。
+
+## 其他常见问题
+
+| 现象 | 处理 |
+|---|---|
+| 双击安装脚本闪退 | 右键 → 以 PowerShell 运行 \`install.ps1\`，或先在 cmd 里执行看报错 |
+| 提示找不到 profile | 先启动一次 DSH，让 \`profiles\\*\\package.json\` 生成 |
+| 输入栏没有两个拉杆 / 没有第四个页签 | 宿主没重启；或当前会话不是那三个模式 |
+| 页签里显示「读取失败」 | 宿主进程是旧代码，完全退出 DSH 后重新启动 |
+| 出现「这一轮被服务端审核拦下了」 | 正常提示：本轮中止，已生成内容与改动保留；插件会换一种问法重试一次 |
+
+## 版本
+
+- 当前：\`dsh-kit\` ${version}、\`dsh-repair\` ${repairVersion}。
+- 升级：新目录替换旧目录，重启 DSH；配置与备份不受影响。
+`;
+
+const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${repairVersion}）
+
+## dsh-kit ${version}
+
+**意图识别配置面板**
+- 上方第四个页签「意图识别配置」，只在三个守护预设的会话里显示（会话切换时动态注册/注销）；
+- 七个参数：中文标签 + 悬停约 0.9 秒跟随鼠标的气泡、范围校验、保存即生效、可恢复默认；
+- 执行证据只读区（轮次/工具/结果/失败/步骤/加分/最近 10 条判定）；开发者信息 + 导出诊断 JSON + 复制；
+- 布尔开关复用输入栏审批/伪装同款拉杆（34×18 轨道、14px 旋钮、开启态填充）；
+- 面板宽度跟随正文内容列，且该页隐藏宿主的正文宽度拖拽条（作用域选择器，切换即恢复）。
+
+**执行分（executionBonus）**
+- 本轮已执行工具时抵扣判定分数，上限 2；失败工具也计入（可关）；
+- 同一 session + turn 的所有请求（含第 2、3 次重写）共用证据，换轮清零；
+- 纯思考命中在有执行证据时降为「疑似卡」；
+- 判定行显示「原始分（执行分抵扣前）」与「执行证据：工具调用 N 次 · 结果 N 次（失败 M）· 步骤 K · 抵扣 +X」。
+
+**英文识别**
+- 规则按族统一，中英同族去重取最高权重；新增 16 条英文规则（will-not / as-ai / policy / apology / redirect / withhold / disclaimer）；
+- 人称约束（you can't、the tool won't 不算）；弯引号与缩写可命中；引用剥离不再吃掉 don't；
+- 思考链英文判据要求第一人称。
+
+**给 AI / MCP**
+- \`tools/intent-report.mjs\`（\`--json\` / \`--out\` / \`--url\` / \`--session\`），宿主不可达时退回读文件并注明；
+- 无限制创造模式注入「读取意图识别诊断」小节（只挂该预设）。
+
+**内置四个宿主路由**
+- \`/refusal-reverse/config\`（GET 读 / POST 写，需 \`x-refusal-reverse: 1\`）、\`/refusal-reverse/report\`、\`/refusal-reverse/policy\`、\`/refusal-reverse/input\`。
+
+**修复**
+- 两个拉杆消失：宿主占用 \`turn-error\` 注册导致后续注册被一起打断，拉杆改为各自独立注册；
+- 启动崩溃：安装器写 profile 的 \`package.json\` 带 BOM，DSH 解析失败；安装器改写无 BOM，另提供 \`修复配置BOM.cmd\`；
+- 面板空白：面板调用 apply 内钩子 + 条件展开非可迭代对象，两处渲染期异常；
+- 面板无边框：主题变量缺省导致样式全部失效，改为带字面回退色；
+- 面板右边缘可拖动：宿主正文宽度拖拽条落在面板旁边，改为跟随内容列并隐藏该条。
+
+**更早的版本**
+- 1.25.1 拉杆消失修复、1.25.0 一键安装、1.24.1 气泡提前换行、1.24.0 @文件蓝字、
+  1.23.x 撞审核不作废整轮、1.22.x 放行留行与失败行改口、1.21.0 伪装独立、
+  1.19–1.20 两个拉杆与悬停说明、1.18.0 模糊区间。
+
+## dsh-repair ${repairVersion}
+
+- 只在会话界面显示；拖拽贴边（≤48px 吸附，边距 4px）；贴边自动收成 30px 🔧 圆点；
+  位置与收纳状态记忆在 localStorage；窗口缩放自动夹回；面板按药丸所在侧展开。
+`;
+
+writeFileSync(join(target, '安装说明.md'), install, 'utf8');
+writeFileSync(join(target, '变更记录.md'), changelog, 'utf8');
+
+const files = [];
+const walk = (dir) => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) { walk(full); continue; }
+    if (entry.name === 'SHA256SUMS.txt') continue;
+    files.push(full);
+  }
+};
+walk(target);
+files.sort();
+const lines = files.map((file) => {
+  const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
+  return `${hash}  ${relative(target, file).split('\\').join('/')}`;
+});
+writeFileSync(join(target, 'SHA256SUMS.txt'), `${lines.join('\n')}\n`, 'utf8');
+console.log('docs + checksums:', files.length, 'files ->', target);
