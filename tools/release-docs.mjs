@@ -12,11 +12,13 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 const target = resolve(process.argv[2] ?? '');
-if (target === '') throw new Error('usage: node tools/release-docs.mjs <release folder>');
+if (target === '') throw new Error('usage: node tools/release-docs.mjs <release folder> [host versions]');
+/** Host generations this package is declared for, shown in the title and a section. */
+const hostVersions = process.argv[3] ?? '0.2.3-alpha.2 / 0.3.0-rc.1';
 const version = JSON.parse(readFileSync(join(target, 'dsh-kit/package.json'), 'utf8')).version;
 const repairVersion = JSON.parse(readFileSync(join(target, 'dsh-repair/package.json'), 'utf8')).version;
 
-const install = `# DSH 增强套件 ${version} 安装说明
+const install = `# DSH 增强套件 ${version} 安装说明（宿主 ${hostVersions}）
 
 本发行包包含两个插件包（DeepSeek Harness 本地 bundle）：
 
@@ -50,7 +52,20 @@ profile 的 \`package.json\` 开头带了 UTF-8 BOM 时会这样。**双击 \`�
 
 > 用记事本保存时选「UTF-8」，**不要**选「UTF-8 带 BOM」。
 
-## 装好之后应看到
+## 宿主兼容（重要）
+
+本包面向 **0.3.0-rc.1**（「engines.dsh」= 「^0.3.0-rc.1」）。
+
+- **0.2.x 请继续用 1.27.0 发行包**。1.27.1 把预设里的工具行改成 0.3.0 的名字
+  （「dsh-tool-office」→「dsh-tool-document」、「dsh-tool-executor-ptc」→「dsh-tool-registry-ptc」），
+  在 0.2.x 上这两行解析不到包，预设会缺工具。
+- 插件记录写入做了两代兼容（先 「dsh-session-store」，再退回 「dsh-session」），所以判定行与审批卡
+  在两代宿主上都能写；这条不需要你选。
+
+升级宿主后自查：双击根目录「检查兼容性.cmd」，看到「检查 35 项，失败 0 项」即表示所有契约都在；
+任何 ❌ 会列出具体是哪一项（槽位、注册表、路由、会话读写、包名、peer 声明），按名字定位。
+
+## 装好之后应看到## 装好之后应看到
 
 - 会话界面右下角「🔧 修复」药丸（可拖拽贴边、贴边自动收成小圆点）；
 - 模式列表里三个无限制模式；
@@ -103,6 +118,7 @@ node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/re
 
 | 现象 | 处理 |
 |---|---|
+| 升级宿主后插件「版本不兼容·未运行」 | 双击根目录「检查兼容性.cmd」：宿主版本超出「engines.dsh」范围时，插件会被判不兼容。本包已声明「^0.3.0-rc.1」 |
 | 双击安装脚本闪退 | 右键 → 以 PowerShell 运行 \`install.ps1\`，或先在 cmd 里执行看报错 |
 | 提示找不到 profile | 先启动一次 DSH，让 \`profiles\\*\\package.json\` 生成 |
 | 输入栏没有两个拉杆 / 没有第四个页签 | 宿主没重启；或当前会话不是那三个模式 |
@@ -118,6 +134,15 @@ node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/re
 const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${repairVersion}）
 
 ## dsh-kit ${version}
+
+**宿主适配（0.3.0-rc.1）**
+- 插件记录写入改走两代兼容层：先 「@deepseek-ai/dsh-session-store」，再退回 「@deepseek-ai/dsh-session」；
+  0.3.0 把 「appendPluginRecord」 搬了家，旧写法会让判定行与审批卡写不进会话记录；
+- 工具行跟随宿主改名：「dsh-tool-office」 → 「dsh-tool-document」，「dsh-tool-executor-ptc」 → 「dsh-tool-registry-ptc」
+  （不改会静默少工具）；
+- 「engines.dsh」 声明 「^0.3.0-rc.1」，「peerDependencies」 补 「dsh-session-store」；
+- 根目录新增 「check-host-compat.mjs」 / 「检查兼容性.cmd」：35 项契约自检（槽位、注册表、路由、会话读写、
+  预设引用的包名、peer 覆盖），升级宿主后先跑它。
 
 **意图识别配置面板**
 - 上方第四个页签「意图识别配置」，只在三个守护预设的会话里显示（会话切换时动态注册/注销）；
