@@ -475,3 +475,42 @@ thought 降级、英文族、人称、弯引号、引用、缩写）。全套 21
 
 测试：`test/settings.test.mjs` 8 项（schema 中文、校验、落盘恢复、鉴权、导出、默认值）、
 `test/intent-panel.test.mjs` 5 项（气泡时延与翻转、页签 spec、预设门控、样式）。全套 224 项通过。
+
+## 十一、适配 DSH 0.3.0-rc.1（1.27.1）
+
+宿主 0.3.0-rc.1 有三处变了，套件跟着改，**功能不变**：
+
+1. **插件记录写入换了包**。0.2.x 由 `@deepseek-ai/dsh-session` 导出 `appendPluginRecord`；0.3.0 把
+   `@deepseek-ai/dsh-session` 降级成纯类型包，写入函数随 `ctx.sessions` 一起搬到
+   `@deepseek-ai/dsh-session-store`（同包导出 `pluginRecordOf`）。
+   - 新增 `lib/plugin-record.js`：先 `dsh-session-store`，再退回 `dsh-session`，两代宿主共用一份代码；
+     找不到写入函数时静默返回，不打扰模型调用（判定行/审批卡因此不会因为宿主升级而报错）。
+   - 调用点两处：`lib/refusal-reverse/index.js` 的 `recordStatus`、`lib/message-edit/index.js` 的
+     guard-probe 路由。
+2. **`Session` 接口搬出包根**：`dsh-session/src/index.ts` 现在只重导出类型，`snapshotEvents` 与
+   `readEvents` 在 `src/session.ts` 上声明。读取方式不变（`snapshotEvents()` 仍可用、已标记 deprecated）。
+3. **两个预设工具行改名**：`dsh-tool-office` → `dsh-tool-document`（工具名 `office_*` →
+   `document_*`），`dsh-tool-executor-ptc` → `dsh-tool-registry-ptc`。`cordis.patch.yml` 里
+   `preset-strict` 与 `preset-ptc-unrestricted` 两处已同步改名——**不改的话这两个模式会少工具**，
+   因为行名解析失败只在组合时静默失效，不在 import 时报错。
+
+清单与 peer：
+- `engines.dsh` 改为 `^0.3.0-rc.1`（`dsh-repair` 同步，版本 0.4.3）；
+- `peerDependencies` 补 `@deepseek-ai/dsh-session-store`，其余 dsh 包由 `^0.2.3-alpha.2` 提到
+  `^0.3.0-rc.1`。linked 插件只对**已声明 peer** 的包走宿主副本，漏声明会解析到空或解析到旧副本。
+
+检查工具：`tools/check-host-compat.mjs` 从 29 项扩到 35 项：
+- 会话契约拆成两条，分别查 `dsh-session/src/session.ts`（`snapshotEvents` / `readEvents`）与
+  `dsh-session-store/src/index.ts`（`appendPluginRecord` / `pluginRecordOf`）；
+- 新增「预设引用的宿包包名」：直接扫本套件 `cordis.patch.yml` 里的每个 `@deepseek-ai/*`，
+  到安装目录里核对存在性——这正是 `dsh-tool-office` 那类改名唯一能提前发现的地方；
+- 新增「peer 声明覆盖实际导入」：`lib/` 里 import 的宿主包必须出现在 `peerDependencies`；
+- `requiredPackages` 补 `dsh-session-store`、`dsh-tool-document`、`dsh-tool-registry-ptc`。
+
+验证（都是实测，不是推断）：
+- `检查兼容性.cmd`：检查 35 项，失败 0 项；
+- `node test/run.mjs`：套件全绿（含 49+24+6+9+14+3+7+8+10+5+49+15+7+6+22 项），修复插件 17 项全绿；
+- `GET /dsh-repair/health` 200，`POST /message-edit/guard-probe` 写出的记录在会话日志里可查到
+  （`plugin:dsh-kit/refusal-reverse`，`probe: true`）；
+- 浏览器侧实测：`conversation.input.left` 上 `refusal-policy`(40) 与 `refusal-disguise`(41) 已注册，
+  `shell.overlay` 上 `dsh-repair`(50) 已注册。

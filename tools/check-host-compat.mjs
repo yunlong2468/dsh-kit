@@ -8,6 +8,14 @@
  * update moves one of them the failure is silent — a slot simply never renders — so checking
  * before opening a guarded session is cheaper than debugging afterwards.
  *
+ * The last two checks are not keyword contracts on host sources:
+ *
+ *   - every `@deepseek-ai/*` package the kit's own patch names must exist in the
+ *     installation, because a renamed row fails at composition, not at import;
+ *   - the profile must declare the same peer set the kit imports, because the
+ *     resolver only routes a linked package to the installation's copy at a
+ *     position where the importing manifest declares that peer.
+ *
  * Reading `app.asar` needs an asar-aware `fs`, which is exactly what the app's own node is.
  * Run it with the app's node (see command below); a plain node cannot see inside the archive.
  *
@@ -22,7 +30,8 @@
  */
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const argv = process.argv.slice(2);
 const jsonOut = argv.includes('--json');
@@ -30,6 +39,8 @@ const appFlag = argv.indexOf('--app');
 const appDir = appFlag >= 0 ? argv[appFlag + 1] : (process.env.DSH_APP_DIR ?? 'D:\\APP\\DSH');
 const asarPath = join(appDir, 'resources', 'app.asar');
 const asarRoot = `${asarPath}/dsh/node_modules/@deepseek-ai`;
+/** This kit's root: the check lives in `<kit>/tools/`. */
+const kitRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
 if (!existsSync(asarPath)) {
   console.error(`找不到 ${asarPath}`);
@@ -134,10 +145,20 @@ const contracts = [
     why: '四条宿主路由：policy / config / report / input',
   },
   {
-    name: '会话事件快照与插件记录',
-    file: 'dsh/node_modules/@deepseek-ai/dsh-session/src/index.ts',
-    needles: ['snapshotEvents', 'appendPluginRecord'],
-    why: '执行分读取工具事件；判定行与审批卡写入记录',
+    // 0.3.0 moved the `Session` interface out of the package root: `index.ts` now
+    // re-exports types only, so the reads are checked where they are declared.
+    name: '会话事件快照',
+    file: 'dsh/node_modules/@deepseek-ai/dsh-session/src/session.ts',
+    needles: ['snapshotEvents', 'readEvents'],
+    why: '执行分按增量游标读取工具事件',
+  },
+  {
+    // 0.2.x exported the writer from `@deepseek-ai/dsh-session`; 0.3.0 moved it,
+    // with `pluginRecordOf`, to the package that owns `ctx.sessions`.
+    name: '会话插件记录写入',
+    file: 'dsh/node_modules/@deepseek-ai/dsh-session-store/src/index.ts',
+    needles: ['appendPluginRecord', 'pluginRecordOf'],
+    why: '判定行与审批卡写入会话记录',
   },
   {
     name: 'profile 上下文与 bundles 清单',
@@ -171,6 +192,7 @@ const requiredPackages = [
   'dsh-system-prompt',
   'dsh-llm',
   'dsh-session',
+  'dsh-session-store',
   'dsh-host-webserver',
   'dsh-app-boot',
   'dsh-agent-preset',
@@ -179,6 +201,9 @@ const requiredPackages = [
   'dsh-time-context',
   'dsh-plan-mode',
   'dsh-persona',
+  // Rows the three presets name; a rename here breaks composition, not import.
+  'dsh-tool-document',
+  'dsh-tool-registry-ptc',
   'dsh-llm-deepseek-api-key',
   'dsh-llm-deepseek-account',
 ];
@@ -201,6 +226,84 @@ for (const pkg of requiredPackages) {
     missing: hasPackage(pkg) ? [] : ['目录不存在'],
   });
 }
+
+/**
+ * Every `@deepseek-ai/*` package this kit's patch names.
+ *
+ * A row whose package was renamed in a host release does not fail at import: the
+ * row simply never activates, and the mode it belongs to silently loses a tool.
+ * So the patch is read and each named package is resolved, which catches a rename
+ * in the installation without a hand-kept list of row names.
+ *
+ * @returns {{ names: string[], text: string | null }} the package names the patch names, and the patch text.
+ */
+function patchPackages() {
+  let text;
+  try {
+    text = readFileSync(join(kitRoot, 'cordis.patch.yml'), 'utf8');
+  } catch {
+    return { names: [], text: null };
+  }
+  const names = new Set();
+  for (const match of text.matchAll(/^\s*-?\s*name:\s*['"]?([^'"\s]+)['"]?\s*$/gmu)) {
+    const specifier = match[1];
+    if (!specifier.startsWith('@deepseek-ai/')) continue;
+    const segments = specifier.split('/');
+    names.add(`${segments[0]}/${segments[1]}`);
+  }
+  return { names: [...names].sort(), text };
+}
+
+const patch = patchPackages();
+if (patch.text === null) {
+  results.push({
+    name: '预设引用的宿包包名',
+    ok: false,
+    why: '读不到本套件的 cordis.patch.yml',
+    missing: [join(kitRoot, 'cordis.patch.yml')],
+  });
+} else {
+  const missing = patch.names.filter((specifier) => !hasPackage(specifier.split('/')[1]));
+  results.push({
+    name: '预设引用的宿包包名',
+    ok: missing.length === 0,
+    why: '三个预设按名字组合行；宿主改名后行会静默不激活',
+    missing,
+  });
+}
+
+/**
+ * Peers this kit imports, as declared by its own manifest.
+ *
+ * The resolver routes a linked package to the installation's copy only at an
+ * ancestor `node_modules` position where the importing manifest declares that
+ * name as a peer. An import without the matching declaration resolves to nothing,
+ * or to a stale physical copy, and the feature disappears silently.
+ *
+ * @returns {{ ok: boolean, missing: string[] }} whether every imported host package is declared.
+ */
+function undeclaredPeers() {
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(join(kitRoot, 'package.json'), 'utf8'));
+  } catch {
+    return { ok: false, missing: ['package.json 读不到或不是 JSON'] };
+  }
+  /** Packages this kit imports at run time; keep in step with the imports under `lib/`. */
+  const imported = ['@deepseek-ai/dsh-llm', '@deepseek-ai/dsh-session', '@deepseek-ai/dsh-session-store', '@deepseek-ai/dsh-tools'];
+  const declared = new Set(Object.keys(manifest.peerDependencies ?? {}));
+  const missing = imported.filter((specifier) => !declared.has(specifier));
+  if (!Object.hasOwn(manifest.engines ?? {}, 'dsh')) missing.push('engines.dsh');
+  return { ok: missing.length === 0, missing };
+}
+
+const peers = undeclaredPeers();
+results.push({
+  name: 'peer 声明覆盖实际导入',
+  ok: peers.ok,
+  why: 'linked 插件只对已声明 peer 的包走宿主的副本',
+  missing: peers.missing,
+});
 
 const failed = results.filter((entry) => entry.ok !== true);
 const report = {
