@@ -39,12 +39,24 @@ const install = `# DSH 增强套件 ${version} 安装说明（宿主 ${hostVersi
 
 全程由 Windows 执行，**不联网、不经 AI 审查**，写出的 JSON 不带 BOM。装完**完全退出 DSH 再启动**。
 
+## 方式二：用 DSH 自带的「添加插件」安装（图形界面）
+
+1. 先把 \`dsh-kit\`、\`dsh-repair\` 两个文件夹放到固定位置，例如 「D:\\dsh-plugins\\」（之后不要移动）；
+2. 打开 DSH → 左侧「插件」→「添加插件」；
+3. 输入框填 **dsh-kit 文件夹的完整绝对路径**（例如 「D:\\dsh-plugins\\dsh-kit」），点「安装」，等它完成；
+4. 再点一次「添加插件」，填 **dsh-repair 文件夹的完整绝对路径**（例如 「D:\\dsh-plugins\\dsh-repair」），点「安装」；
+5. 按提示重启 DSH。重启后在插件页应看到中文名的「意图识别」「伪装」「电脑操作授权」等；会话右下角应出现「🔧 修复」药丸。
+
+- 只接受**绝对路径**（「D:\\...」）；相对路径会报 \`a local path must be absolute\`；
+- DSH 会以 \`link:\` 方式把两个包登记到 profile，并自动加入 \`dsh.profile.bundles\`，不用手工改 \`package.json\`；
+- 如果输入本机已装的同名包提示已存在，先卸载旧的再装即可。
+
 ## ⚠ 启动失败 / 提示「Unexpected token / is not valid JSON」
 
 profile 的 \`package.json\` 开头带了 UTF-8 BOM 时会这样。**双击 \`修复配置BOM.cmd\`** 即可修好（按字节去 BOM，
 保留 \`*.bak-bom-<时间>\` 备份）。${version} 的安装器已写入不带 BOM 的 UTF-8，新装不会再出现。
 
-## 方式二：手动安装（三步）
+## 方式三：手动安装（三步）
 
 1. 把两个文件夹放到固定位置，例如 \`D:\\dsh-plugins\\dsh-kit\`、\`D:\\dsh-plugins\\dsh-repair\`；
 2. 编辑 \`%USERPROFILE%\\.dsh\\profiles\\desktop\\package.json\`：\`dependencies\` 加两条 \`link:\`，\`dsh.profile.bundles\` 末尾加两条；
@@ -54,7 +66,7 @@ profile 的 \`package.json\` 开头带了 UTF-8 BOM 时会这样。**双击 \`�
 
 ## 宿主兼容（重要）
 
-本包面向 **0.3.0-rc.1**（「engines.dsh」= 「^0.3.0-rc.1」）。
+本包面向 **0.3.0-rc.1 / 0.3.0-rc.2**（「engines.dsh」= 「^0.3.0-rc.1」，两者都在范围内）。
 
 - **0.2.x 请继续用 1.27.0 发行包**。1.27.1 把预设里的工具行改成 0.3.0 的名字
   （「dsh-tool-office」→「dsh-tool-document」、「dsh-tool-executor-ptc」→「dsh-tool-registry-ptc」），
@@ -65,12 +77,13 @@ profile 的 \`package.json\` 开头带了 UTF-8 BOM 时会这样。**双击 \`�
 升级宿主后自查：双击根目录「检查兼容性.cmd」，看到「检查 35 项，失败 0 项」即表示所有契约都在；
 任何 ❌ 会列出具体是哪一项（槽位、注册表、路由、会话读写、包名、peer 声明），按名字定位。
 
-## 装好之后应看到## 装好之后应看到
+## 装好之后应看到
 
 - 会话界面右下角「🔧 修复」药丸（可拖拽贴边、贴边自动收成小圆点）；
 - 模式列表里三个无限制模式；
 - 三个模式里，输入栏「完全权限」右侧出现「审批」「伪装」两个拉杆（悬停 1 秒显示说明）；
 - 上方页签多出**「意图识别配置」**（只在三个模式下显示）。
+- 三个模式与官方 ptc 能用**原始 cua 工具**（自动电脑操作）；其它预设已收回（插件「电脑操作授权」）。
 
 ## 意图识别配置页签
 
@@ -134,6 +147,12 @@ node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/re
 const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${repairVersion}）
 
 ## dsh-kit ${version}
+
+**电脑操作授权（cua-presets，1.28.x）**
+- 新增插件「电脑操作授权」（cua-presets）：原始 cua 工具只留给严格指令 / 无限制 PTC / 无限制创造 与官方 ptc，其它预设收回；
+- 实现：套件 cordis.patch.yml 把 cua-windows / cua-macos 的 agentPreset 设为 false（全局注册原始 cua），插件在 agent 作用域用 tools.restrict({ deny: ['cua'] }) 收回；纯注入，不改宿主文件；
+- 1.28.1：补中文名、说明、图标（伪装也补图标）；
+- 1.27.2：修复已放行判定行间距/字号异常（配置面板 CSS 类名冲突）。
 
 **宿主适配（0.3.0-rc.1）**
 - 插件记录写入改走两代兼容层：先 「@deepseek-ai/dsh-session-store」，再退回 「@deepseek-ai/dsh-session」；
