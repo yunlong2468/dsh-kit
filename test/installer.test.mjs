@@ -68,7 +68,8 @@ test('the installer edits exactly the two packages and backs the profile up firs
   assert.match(script, /link:/);
   // It must not touch anything outside the profile package.json and the plugins folder.
   assert.doesNotMatch(script, /cordis\.patch\.yml/, 'the installer leaves the patch alone');
-  assert.doesNotMatch(script, /prompt-presets/, 'the installer leaves the prompt store alone');
+  // The backup copies prompt-presets, but nothing in the installer writes into it.
+  assert.doesNotMatch(script, /(Set-Content|WriteAllText)[^\n]*prompt-presets/i, 'the installer never writes into the prompt store');
 });
 
 test('the uninstaller removes both entries and keeps the files unless purged', () => {
@@ -103,6 +104,22 @@ test('the installer writes the profile without a BOM, and a fix script can repai
   assert.match(fix, /WriteAllBytes/);
   assert.match(fix, /bak-bom-/, 'it keeps a copy of what it changes');
   assert.match(read('修复配置BOM.cmd'), /fix-bom\.ps1/);
+});
+
+test('the installer snapshots the whole profile before it touches anything, and ships a restore script', () => {
+  // Other plugins on the same profile can stop DSH from starting after our install. The
+  // installer therefore snapshots the profile folder, the previous dsh-kit / dsh-repair and
+  // the prompt store into .dsh/kit-backups/pre-install-<stamp>, and writes restore.ps1.
+  const script = read('install.ps1');
+  assert.match(script, /function Backup-BeforeInstall/, 'backup function exists');
+  const callAt = script.indexOf('$backupRoot = Backup-BeforeInstall');
+  const copyAt = script.indexOf("Copy-Plugin (Join-Path $source 'dsh-kit')");
+  assert.ok(callAt > 0, 'backup is called');
+  assert.ok(copyAt > 0 && callAt < copyAt, 'backup runs before the first plugin copy');
+  assert.match(script, /kit-backups\\pre-install-/, 'backs up into .dsh/kit-backups/pre-install-*');
+  assert.match(script, /restore\.ps1/, 'writes a restore script');
+  assert.match(script, /robocopy \$profileDir \$profileBackup/, 'snapshots the profile folder');
+  assert.match(script, /prompt-presets/, 'snapshots the prompt store');
 });
 
 console.log(`\n${String(passed)} passed, ${String(failures.length)} failed`);

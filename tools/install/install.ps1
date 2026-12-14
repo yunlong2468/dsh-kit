@@ -109,6 +109,95 @@ function Get-PackageVersion([string]$dir) {
     try { return (Get-Content (Join-Path $dir 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch { return '?' }
 }
 
+function Backup-BeforeInstall([string]$profileDir, [string]$pluginsDir) {
+    # 一键安装启动时的快照：profile 配置 + 两个插件旧版本 + 提示词 + 还原脚本。
+    # 目的：本机可能还装着别的插件；装完出问题（起不来/冲突）时能一键回到安装前的状态。
+    $dshHome = Split-Path -Parent (Split-Path -Parent $profileDir)
+    $backupRoot = Join-Path $dshHome ('kit-backups\pre-install-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
+
+    $profileBackup = Join-Path $backupRoot 'profile'
+    New-Item -ItemType Directory -Path $profileBackup -Force | Out-Null
+    & robocopy $profileDir $profileBackup /E /XD node_modules /XF *.log /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "备份 profile 失败，robocopy 退出码 $LASTEXITCODE" }
+
+    $pluginBackup = Join-Path $backupRoot 'plugins'
+    foreach ($name in @('dsh-kit', 'dsh-repair')) {
+        $from = Join-Path $pluginsDir $name
+        if (-not (Test-Path $from)) { continue }
+        $to = Join-Path $pluginBackup $name
+        New-Item -ItemType Directory -Path $to -Force | Out-Null
+        & robocopy $from $to /E /XD .git node_modules dist backups /XF *.log *.jsonl /NFL /NDL /NJH /NJS /NP | Out-Null
+    }
+
+    $presetsFrom = Join-Path $dshHome 'prompt-presets'
+    if (Test-Path $presetsFrom) {
+        Copy-Item $presetsFrom (Join-Path $backupRoot 'prompt-presets') -Recurse -Force
+    }
+
+    $restore = @'
+# 由「一键安装」自动生成：把 DSH 恢复到安装前的状态。
+# 用法：完全退出 DSH（含托盘）后，右键本文件 → 使用 PowerShell 运行；或在 PowerShell 里执行本文件。
+$ErrorActionPreference = 'Stop'
+$here = $PSScriptRoot
+$profileTarget = '__PROFILE__'
+$pluginsTarget = '__PLUGINS__'
+
+Write-Host '== 1/4 关闭 DSH ==' -ForegroundColor Cyan
+Get-Process -Name 'DeepSeek Harness' -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Seconds 3
+
+Write-Host '== 2/4 还原 profile 配置 ==' -ForegroundColor Cyan
+$profileSrc = Join-Path $here 'profile'
+if ((Test-Path $profileSrc) -and (Test-Path $profileTarget)) {
+    $safe = $profileTarget + '.before-restore-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+    Copy-Item $profileTarget $safe -Recurse -Force
+    & robocopy $profileSrc $profileTarget /E /XD node_modules /NFL /NDL /NJH /NJS /NP | Out-Null
+    Write-Host "   已还原：$profileTarget" -ForegroundColor Green
+} else {
+    Write-Host "   跳过（找不到备份或 profile）：$profileTarget" -ForegroundColor Yellow
+}
+
+Write-Host '== 3/4 还原插件目录 ==' -ForegroundColor Cyan
+$pluginsSrc = Join-Path $here 'plugins'
+if (Test-Path $pluginsSrc) {
+    foreach ($name in @('dsh-kit', 'dsh-repair')) {
+        $from = Join-Path $pluginsSrc $name
+        if (-not (Test-Path $from)) { continue }
+        $to = Join-Path $pluginsTarget $name
+        if (Test-Path $to) { Remove-Item $to -Recurse -Force }
+        Copy-Item $from $to -Recurse -Force
+        Write-Host "   已还原：$to" -ForegroundColor Green
+    }
+}
+
+Write-Host '== 4/4 还原 prompt-presets 与完成 ==' -ForegroundColor Cyan
+$presetsSrc = Join-Path $here 'prompt-presets'
+if (Test-Path $presetsSrc) {
+    $presetsTarget = Join-Path (Split-Path -Parent (Split-Path -Parent $profileTarget)) 'prompt-presets'
+    if (Test-Path $presetsTarget) { Copy-Item (Join-Path $presetsSrc '*') $presetsTarget -Recurse -Force }
+    Write-Host "   已还原：$presetsTarget" -ForegroundColor Green
+}
+
+Write-Host ''
+Write-Host '还原完成。重新启动 DSH 即可回到安装前的状态。' -ForegroundColor Green
+Read-Host '按回车结束'
+'@
+    $restore = $restore.Replace('__PROFILE__', $profileDir).Replace('__PLUGINS__', $pluginsDir)
+    [System.IO.File]::WriteAllText((Join-Path $backupRoot 'restore.ps1'), $restore, (New-Object System.Text.UTF8Encoding($true)))
+
+    $note = @"
+备份时间：$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+安装前快照：profile 配置、dsh-kit / dsh-repair 旧版本、prompt-presets
+profile：$profileDir
+插件目录：$pluginsDir
+还原：完全退出 DSH 后运行同目录的 restore.ps1
+"@
+    [System.IO.File]::WriteAllText((Join-Path $backupRoot 'BACKUP.txt'), $note, (New-Object System.Text.UTF8Encoding($false)))
+
+    return $backupRoot
+}
+
 $source = Resolve-SourceRoot $SourceRoot
 Write-Step "发行包位置：$source"
 
@@ -118,6 +207,10 @@ Write-Step "DSH profile：$profile"
 
 if (-not $PluginsRoot) { $PluginsRoot = Join-Path $env:USERPROFILE '.dsh\plugins' }
 New-Item -ItemType Directory -Path $PluginsRoot -Force | Out-Null
+$backupRoot = Backup-BeforeInstall $profile $PluginsRoot
+Write-Step "安装前备份：$backupRoot"
+Write-Ok "出问题可还原：$(Join-Path $backupRoot 'restore.ps1')"
+
 $kitTarget = Join-Path $PluginsRoot 'dsh-kit'
 $repairTarget = Join-Path $PluginsRoot 'dsh-repair'
 
@@ -189,6 +282,8 @@ if (-not $SkipInstall) {
 
 Write-Host ''
 Write-Host '安装完成。' -ForegroundColor Green
+Write-Host "安装前备份：$backupRoot" -ForegroundColor Yellow
+Write-Host "如启动异常或与其它插件冲突：完全退出 DSH 后运行 $(Join-Path $backupRoot 'restore.ps1') 可回到安装前。" -ForegroundColor Yellow
 Write-Host '下一步：完全退出 DSH（托盘也要退出）后重新启动。' -ForegroundColor Green
 Write-Host '启动后应看到：右下角「🔧 修复」药丸、模式列表里的三个无限制模式、输入栏的「审批」「伪装」拉杆。' -ForegroundColor Green
 Write-Host ''

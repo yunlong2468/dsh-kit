@@ -39,6 +39,8 @@ const install = `# DSH 增强套件 ${version} 安装说明（宿主 ${hostVersi
 
 全程由 Windows 执行，**不联网、不经 AI 审查**，写出的 JSON 不带 BOM。装完**完全退出 DSH 再启动**。
 
+**启动时自动备份（防止其它插件冲突后无法复原）**：安装器在动任何文件之前，先把 profile 目录（「package.json」、「cordis.patch.yml」 等）、旧版 「dsh-kit」 / 「dsh-repair」、「prompt-presets」 快照到 「%USERPROFILE%\.dsh\kit-backups\pre-install-<时间>\」，并在其中生成 「restore.ps1」。即使本机还有别的插件、装完后起不来或功能异常，**完全退出 DSH 后运行那个 「restore.ps1」 即可回到安装前的状态**。
+
 ## 方式二：用 DSH 自带的「添加插件」安装（图形界面）
 
 1. 先把 \`dsh-kit\`、\`dsh-repair\` 两个文件夹放到固定位置，例如 「D:\\dsh-plugins\\」（之后不要移动）；
@@ -147,6 +149,11 @@ node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/re
 const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${repairVersion}）
 
 ## dsh-kit ${version}
+
+**一键安装：启动前自动备份（1.28.2）**
+- 安装器动任何文件之前，先把 profile 目录、旧版 dsh-kit / dsh-repair、prompt-presets 快照到 「~/.dsh/kit-backups/pre-install-<时间>」；
+- 快照里生成 「restore.ps1」：关 DSH → 还原 profile（原配置另存 .before-restore-<时间>）→ 还原旧插件目录 → 还原 prompt-presets；
+- 安装结束打印备份路径与还原方法；本机其它插件导致的冲突也能一键回到安装前。
 
 **电脑操作授权（cua-presets，1.28.x）**
 - 新增插件「电脑操作授权」（cua-presets）：原始 cua 工具只留给严格指令 / 无限制 PTC / 无限制创造 与官方 ptc，其它预设收回；
