@@ -134,6 +134,26 @@ test('the boolean control is the composer switch, not a pill', () => {
   assert.equal(offCell.children[1].children[0], '关');
 });
 
+test('panel classes never collide with the guard/verdict styles', () => {
+  // The settings panel's first CSS reused .dsh-ri-row / .dsh-ri-label / .dsh-ri-card — names
+  // the settled verdict row and the open ticket card already own. The later rules won, so a
+  // "released" row rendered with space-between, 13px labels and card padding. Every panel
+  // class now carries a p-infix; this test keeps them from colliding again.
+  const css = String(bundle.CSS_TEXT);
+  const panelAt = css.indexOf('.dsh-ri-panel{');
+  assert.ok(panelAt > 0, 'panel styles exist');
+  const before = css.slice(0, panelAt);
+  const panel = css.slice(panelAt);
+  const classesOf = (source) => new Set((source.match(/\.[a-z][a-z0-9-]*/g) ?? []).map((token) => token.slice(1)));
+  const owned = classesOf(before);
+  const clashing = [...classesOf(panel)].filter((name) => owned.has(name));
+  assert.deepEqual(clashing, [], 'panel classes overlap existing styles');
+  // And the row/label names the settled verdict row owns stay untouched by the panel.
+  for (const name of ['dsh-ri-row', 'dsh-ri-label', 'dsh-ri-card']) {
+    assert.equal(panel.includes(`.${name}{`), false, `${name} is not redefined by the panel`);
+  }
+});
+
 test('the panel draws its own boundaries, with fallback colours', () => {
   // The first render had no visible edges: the theme variables the classes referenced are not
   // defined on this view, so borders and backgrounds resolved to nothing. Every rule below
@@ -142,8 +162,8 @@ test('the panel draws its own boundaries, with fallback colours', () => {
   const css = String(bundle.CSS_TEXT);
   assert.match(css, /\.dsh-ri-panel\{[^}]*border:1px solid/, 'the container has a border');
   assert.match(css, /\.dsh-ri-panel\{[^}]*border-radius/, 'and a rounded edge');
-  assert.match(css, /\.dsh-ri-card\{[^}]*border:1px solid/, 'each section has a border');
-  assert.match(css, /\.dsh-ri-row \+ \.dsh-ri-row\{[^}]*border-top/, 'rows are separated');
+  assert.match(css, /\.dsh-ri-pcard\{[^}]*border:1px solid/, 'each section has a border');
+  assert.match(css, /\.dsh-ri-prow \+ \.dsh-ri-prow\{[^}]*border-top/, 'rows are separated');
   assert.match(css, /\.dsh-ri-mono\{[^}]*border:1px solid/, 'the mono blocks are bounded');
   const fallbacks = css.match(/var\(--dsw-alias-[a-z-]+, ?[^)]+\)/g) ?? [];
   assert.ok(fallbacks.length >= 10, `every theme colour has a fallback (found ${String(fallbacks.length)})`);
@@ -151,7 +171,7 @@ test('the panel draws its own boundaries, with fallback colours', () => {
 
 test('the bundle still loads and ships the panel styles', () => {
   const css = String(bundle.CSS_TEXT);
-  for (const className of ['.dsh-ri-panel', '.dsh-ri-card', '.dsh-ri-tipf', '.dsh-ri-number', '.dsh-ri-toggle']) {
+  for (const className of ['.dsh-ri-panel', '.dsh-ri-pcard', '.dsh-ri-tipf', '.dsh-ri-number', '.dsh-ri-toggle']) {
     assert.ok(css.includes(className), `${className} is styled`);
   }
 });
