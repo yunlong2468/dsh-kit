@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Computer-use access",
+    "description": "Keeps the raw cua tool for the three guarded presets and the official ptc preset, and takes it away from every other preset. Injection only; no host files are touched."
+  }
+}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Disguise">
+  <defs>
+    <linearGradient id="hat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7d8ea6"/>
+      <stop offset="1" stop-color="#3c4a5e"/>
+    </linearGradient>
+    <linearGradient id="lens" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b3646"/>
+      <stop offset="1" stop-color="#131a24"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0e141c"/>
+  <path d="M11 29c8-6 34-6 42 0l-4 4c-7-4-27-4-34 0Z" fill="url(#hat)"/>
+  <rect x="16" y="33" width="13" height="10" rx="5" fill="url(#lens)" stroke="#9fb1c8" stroke-width="1.6"/>
+  <rect x="35" y="33" width="13" height="10" rx="5" fill="url(#lens)" stroke="#9fb1c8" stroke-width="1.6"/>
+  <path d="M29 37.5c2-1.4 4-1.4 6 0" fill="none" stroke="#9fb1c8" stroke-width="1.6"/>
+  <path d="M24 46c4 4 12 4 16 0" fill="none" stroke="#9fb1c8" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

@@ -193,6 +193,22 @@ test('the kit patch ships the allow-list row and the global-cua overrides', () =
   }
 });
 
+test('the plugin ships a Chinese locale dictionary and an icon like its siblings', () => {
+  const zh = JSON.parse(readFileSync(new URL('../cua-presets/locale/zh.json', import.meta.url), 'utf8'));
+  assert.equal(typeof zh.meta?.title, 'string');
+  assert.ok(/[\u4e00-\u9fa5]/.test(zh.meta.title), 'Chinese title');
+  assert.ok(/[\u4e00-\u9fa5]/.test(zh.meta.description ?? ''), 'Chinese description');
+  const en = JSON.parse(readFileSync(new URL('../cua-presets/locale/en.json', import.meta.url), 'utf8'));
+  assert.ok(en.meta?.title && en.meta?.description, 'English dictionary complete');
+  const svg = readFileSync(new URL('../cua-presets/icon.svg', import.meta.url), 'utf8');
+  assert.match(svg, /^<svg[\s\S]*viewBox="0 0 64 64"/, '64px icon');
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.exports['./cua-presets/locale/*.json'], './cua-presets/locale/*.json');
+  assert.equal(pkg.exports['./cua-presets/icon'], './cua-presets/icon.svg');
+  const displayed = readFileSync(new URL('../lib/cua-presets/index.js', import.meta.url), 'utf8');
+  assert.match(displayed, /export const displayName = '[^']*[\u4e00-\u9fa5][^']*'/);
+});
+
 test('the export table resolves the plugin path', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.exports['./cua-presets'], './lib/cua-presets/index.js');
