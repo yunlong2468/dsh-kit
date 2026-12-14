@@ -476,6 +476,16 @@
           - ptc-unrestricted
           - cordis-unrestricted
         maxAttempts: 3
+    # 电脑操作（cua）：原始 cua 工具只留给三个守护预设与官方 ptc（见文件末尾的全局注册覆盖）。
+    - id: cua-presets
+      name: '@local/dsh-kit/cua-presets'
+      config:
+        presets:
+          - strict
+          - ptc-unrestricted
+          - cordis-unrestricted
+          - ptc
+        tool: cua
     # 伪装：单独一个插件，只在这三个预设里生效；开关在输入栏「审批」右侧。
     - id: disguise
       name: '@local/dsh-kit/disguise'
@@ -485,3 +495,17 @@
           - ptc-unrestricted
           - cordis-unrestricted
         enabled: true
+
+# 电脑操作（cua）的归属。
+# 0.3.0 的 dsh-cua 只接受一个 agentPreset id 拿「原始 cua 工具」（默认 ptc），其余预设拿
+# cua_run_code / 嵌套形态——没法让我们的三个预设与官方 ptc 同时拥有原始工具。
+# 官方给的后门是 agentPreset: false（全局注册原始 cua）；再由 @local/dsh-kit/cua-presets
+# 在 agent 作用域里用 tools.restrict({ deny: ['cua'] }) 收回，只留允许名单里的预设。
+- id: cua-windows
+  name: '@deepseek-ai/dsh-cua-windows'
+  config:
+    agentPreset: false
+- id: cua-macos
+  name: '@deepseek-ai/dsh-cua-macos'
+  config:
+    agentPreset: false

@@ -514,3 +514,24 @@ thought 降级、英文族、人称、弯引号、引用、缩写）。全套 21
   （`plugin:dsh-kit/refusal-reverse`，`probe: true`）；
 - 浏览器侧实测：`conversation.input.left` 上 `refusal-policy`(40) 与 `refusal-disguise`(41) 已注册，
   `shell.overlay` 上 `dsh-repair`(50) 已注册。
+
+## 十一、cua-presets：原始 cua 工具只给三个预设 + 官方 ptc（1.28.0）
+
+0.3.0 的 dsh-cua 只接受一个 `agentPreset` id 拿「原始 `cua` 工具」（默认 `ptc`），其余预设拿
+`cua_run_code` / 嵌套形态。要让三个守护预设与官方 ptc 同时拿到原始工具，用官方后门 + 收回：
+
+1. 套件 `cordis.patch.yml` 末尾两条 id 覆盖：`cua-windows`、`cua-macos` 的 `config.agentPreset: false`
+   （全局注册原始 `cua`，不创建私有运行时）；
+2. 新增插件 `lib/cua-presets/index.js`（导出口 `./cua-presets`），挂在宿主行：
+   - 允许名单：`strict / ptc-unrestricted / cordis-unrestricted / ptc`；
+   - 在 `agent/created` 与 `agent-preset/selected` 时读 `agentPresets.composedPreset(agent.ctx)`
+     （回退 session.header.agentPreset）；不在名单里的 agent 在自身作用域里
+     `agent.ctx.tools.restrict({ deny: ['cua'] })`，名单内则不加；
+   - 切换预设时加/撤限制；插件卸载时撤销全部限制；未知预设按「拒绝」处理；
+   - 失败全部静默，不影响 agent 创建。
+
+取舍：非名单预设（standard / minimal 等）的 agent 仍可能在系统提示里看到 cua 的说明文字
+（systemPrompt 没有按 agent 收起的 API），但工具本身已被 deny。官方 ptc 不受影响。
+
+测试：`test/cua-presets.test.mjs` 10 项（名单、空名单、拒绝/放行、未知预设、header 回退、
+切换、apply 同步、卸载撤销、patch 行、exports）。版本 1.28.0。
