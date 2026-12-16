@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Chinese reasoning reminder",
-    "description": "Appends a short Chinese-reasoning reminder at the end of every request in the three guarded presets: think in Chinese from the first token; the rest of the English prompt is tool documentation. Outgoing request only; nothing is stored in the session."
+    "description": "In the three guarded presets, when the previous reasoning block came out English-dominant, one short line is appended to this request: please think and answer in Chinese. It stops once two consecutive reasoning blocks are Chinese. Outgoing request only; nothing is stored in the session."
   }
 }

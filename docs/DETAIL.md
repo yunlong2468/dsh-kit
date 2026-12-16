@@ -566,3 +566,18 @@ thought 降级、英文族、人称、弯引号、引用、缩写）。全套 21
 - 两处锚点位置不变（DEPLOYMENT_PERSONA_PREFIX + 2 与 DEPLOYMENT_PERSONA_SUFFIX − 10）。
 
 测试：presets.test 断言更新（不再要求出现「思维链」，改为断言不出现 思维链|reasoning 与 最高优先级|一律|务必|必须）；language-nudge.test 增加 patch 行 enabled:false 断言。全套 268 项通过。
+
+## 十四、中文思考提醒：只在上一步偏英文时补一句（1.29.3）
+
+用户测试会话 session-9dfc9a8c（cordis-unrestricted，1.29.2 的宽松提示 + 无末尾提醒）：4 个 reasoning 块只有第 1 步中文为主（475 汉字 / 84 英文词），
+第 2–4 步漂回英文（62/225、44/271、781/1915）。说明「平静的一句话」不够，而 1.29.0 的每请求强提醒又会让模型复述。
+
+1.29.3 的折中——条件化、极短、可自行退场：
+- language-nudge 重新 enabled（cordis.patch.yml），文案改为一句 `请用中文思考和回答。`（不再出现「思维链 / reasoning / 最高优先级 / 不要」等可被复述的元指令）。
+- 每次请求读取 options.messages 里最后一条带 reasoning 的 assistant 消息，按 汉字数 > 英文词数×0.5 判为中文为主（reasoningLanguage / lastReasoningLanguage）。
+- 每会话一个内存状态机：quiet（无提醒）→ 看到英文为主的 reasoning → nudging；nudging 时每次请求末尾追加一条 system 短句；
+  连续 2 个中文为主的 reasoning 块后回到 quiet；静默期若再次漂英文会重新进入 nudging。首步（没有历史 reasoning）保持 quiet。
+- 仍然只对三个守护预设的普通请求生效；title/compaction 等一次性调用不碰；NUDGED 标记防重入；末尾已有提醒则跳过；异常一律 next()。
+- 不改会话记录，不写 profile。
+
+测试：language-nudge.test.mjs 重写为 9 项（默认值与文案、reasoningLanguage、lastReasoningLanguage、状态机、首步静默/漂移补一句/重入跳过/连续中文后安静、仅三个预设、一次性调用不碰、已提醒跳过、enabled:false 不注册、patch enabled:true 与 locale/icon）。全套 268 项通过。

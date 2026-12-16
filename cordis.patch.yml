@@ -486,11 +486,11 @@
           - cordis-unrestricted
           - ptc
         tool: cua
-    # 中文思维链提醒（1.29.2 起默认关闭）：每请求末尾追加 system 提醒会让模型在思维链里复述「继续使用中文推理」；保留插件与开关，语言偏好改由 preset-language 的静态一句话负责。
+    # 中文思考提醒（1.29.3）：仅当上一步的 reasoning 偏英文时，在请求末尾补一句「请用中文思考和回答。」；连续两步中文后自动停发（默认开启）。
     - id: language-nudge
       name: '@local/dsh-kit/language-nudge'
       config:
-        enabled: false
+        enabled: true
         presets:
           - strict
           - ptc-unrestricted
