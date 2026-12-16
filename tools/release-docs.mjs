@@ -150,6 +150,11 @@ const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${r
 
 ## dsh-kit ${version}
 
+**弱化语言提醒（1.29.2）**
+- 1.29.0 的「每请求末尾 system 提醒」（language-nudge）默认关闭：模型不再在思维链里反复复述「继续使用中文推理」；
+- preset-language 文案改为一句平静的偏好（去掉「最高优先级 / 一律 / 不要…」与示例），仍放在提示词首尾两处；
+- 插件与开关保留，可在 cordis.patch.yml 把 language-nudge 的 enabled 改回 true 重新启用。
+
 **rc.3 兼容确认（1.29.1）**
 - 解包 0.3.0-rc.3 安装包核对：391 个包无增删，388 个仅版本号变化；dsh-tools / dsh-system-prompt / dsh-tool-registry-ptc / dsh-session / dsh-session-store / dsh-agent-preset 的 lib 未变，套件契约 35/35 通过；
 - 修检查器误报：宿主在 Windows 安装里不打包 macOS 专属的 dsh-cua-macos（cua.patch.yml 里该行仍在、只是 disabled），套件同时镜像了 cua-macos 的配置覆盖行，旧检查把它当缺失包报红；现在「宿主自己的 cua patch 仍声明该名字」也算通过（rc.2 实测同样是 35/35）；

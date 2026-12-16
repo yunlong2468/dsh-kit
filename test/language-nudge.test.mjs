@@ -181,6 +181,7 @@ test('the kit patch mounts the row for the three presets and ships locale + icon
   const block = patch.slice(at, at + 420);
   assert.match(block, /@local\/dsh-kit\/language-nudge/);
   for (const preset of ['strict', 'ptc-unrestricted', 'cordis-unrestricted']) assert.ok(block.includes(`- ${preset}`), preset);
+  assert.match(block, /enabled: false/, 'the per-request reminder is off by default since 1.29.2');
 
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.exports['./language-nudge'], './lib/language-nudge/index.js');

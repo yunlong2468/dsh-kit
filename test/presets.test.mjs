@@ -118,9 +118,11 @@ test('the language rule covers the reasoning, not just the answer', () => {
   for (const entry of prompt.registrations) {
     assert.equal(entry.kind, 'section');
     const text = entry.definition.text();
-    assert.match(text, /思维链/);
+    assert.match(text, /思考/);
     assert.match(text, /中文/);
     assert.match(text, /工具/, 'tools are the stated exception');
+    assert.doesNotMatch(text, /思维链|reasoning/, 'the quiet rule does not name the reasoning channel, so the model does not narrate it');
+    assert.doesNotMatch(text, /最高优先级|一律|务必|必须/, 'no shouting: strong imperatives made the model repeat the rule in its own thinking');
     assert.doesNotMatch(text, /\{\{/, 'no interpolation variables to resolve');
   }
   const bottom = prompt.registrations.find((entry) => entry.definition.name === 'kit:reasoning-language');

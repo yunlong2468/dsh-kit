@@ -550,3 +550,19 @@ thought 降级、英文族、人称、弯引号、引用、缩写）。全套 21
 - 套件 patch 宿主行 `language-nudge`（enabled/presets），带 zh/en locale 与 icon。
 
 测试：presets.test 语言项改为两处注册断言；新增 test/language-nudge.test.mjs 9 项（默认值、三种预设追加、非预设不动、一次性调用不碰、幂等、禁用、apply 走 stream 一次、异常不阻塞、patch/locale/icon）。全套 268 项通过。
+
+## 十三、弱化语言提醒：移除每请求的末尾提醒，语言偏好改为一句话（1.29.2）
+
+现象（用户反馈）：实际使用里「工作步骤」频繁出现「继续使用中文推理」这类句子，干扰思考。
+排查：当前会话 2338 个 reasoning 块中 29 个块出现 88 次「继续…中文」自我提醒（「继续使用中文」36 次、「继续中文」25 次、「继续用中文」8 次等）；
+来源是 1.29.0 的强语言规则 + language-nudge 每请求在 messages 末尾追加的 system 提醒，模型为了合规在思维链里反复复述它。
+（用户 profile 装了 dsh-experimental-cot-translation-bundle，reasoning 会被翻成中文显示在工作步骤里，所以这些复述句直接可见。）
+
+1.29.2 改动：
+- cordis.patch.yml：language-nudge 行 enabled: true → false（插件代码、locale、测试保留，可随时再开）。请求末尾不再追加 system 提醒。
+- preset-language 文案从「最高优先级 / 一律 / 不要先用英文想」改成一句平静的偏好：
+  顶部：「用中文回答，思考也用中文；工具名、命令、代码、路径、报错原文保持原样。」
+  末尾：「## 语言\n用中文回答；思考时也用中文。\n工具名与参数、命令、代码、路径、文件名、日志与报错原文、引用原文保持原样即可。」
+- 两处锚点位置不变（DEPLOYMENT_PERSONA_PREFIX + 2 与 DEPLOYMENT_PERSONA_SUFFIX − 10）。
+
+测试：presets.test 断言更新（不再要求出现「思维链」，改为断言不出现 思维链|reasoning 与 最高优先级|一律|务必|必须）；language-nudge.test 增加 patch 行 enabled:false 断言。全套 268 项通过。
