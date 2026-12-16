@@ -214,6 +214,11 @@ const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${r
 
 ## dsh-repair ${repairVersion}
 
+**主题配色（0.4.5）**
+- 修深色主题下面板灰底、主按钮白底白字：面板改用 \`--dsw-alias-bg-layer-1\`（真正的表面色），卡片用 layer-2，输入框/日志用 bg-base；
+- 主按钮改用成对变量 \`--dsw-alias-button-primary-fill\` + \`--dsw-alias-label-primary-foreground\`（深色=白底黑字，浅色=黑底白字）；hover、开关轨道、警示文字改用对应 token；
+- 预览在真实 DSH 主题样式（深色 / 浅色）下各截一张：docs/panel-v5.png、docs/panel-v5-light.png。
+
 **面板重排（0.4.4）**
 
 - 状态卡（圆点 + 一句结论；有问题才列条目）、三个快捷操作瓦片（标题 + 一行说明）、一行「套件启用」拉杆、一块「备份与还原」；
