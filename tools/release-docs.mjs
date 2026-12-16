@@ -68,7 +68,7 @@ profile 的 \`package.json\` 开头带了 UTF-8 BOM 时会这样。**双击 \`�
 
 ## 宿主兼容（重要）
 
-本包面向 **0.3.0-rc.1 / 0.3.0-rc.2**（「engines.dsh」= 「^0.3.0-rc.1」，两者都在范围内）。
+本包面向 **0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3**（「engines.dsh」= 「^0.3.0-rc.1」，三者都在范围内）。
 
 - **0.2.x 请继续用 1.27.0 发行包**。1.27.1 把预设里的工具行改成 0.3.0 的名字
   （「dsh-tool-office」→「dsh-tool-document」、「dsh-tool-executor-ptc」→「dsh-tool-registry-ptc」），
@@ -149,6 +149,11 @@ node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/re
 const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${repairVersion}）
 
 ## dsh-kit ${version}
+
+**rc.3 兼容确认（1.29.1）**
+- 解包 0.3.0-rc.3 安装包核对：391 个包无增删，388 个仅版本号变化；dsh-tools / dsh-system-prompt / dsh-tool-registry-ptc / dsh-session / dsh-session-store / dsh-agent-preset 的 lib 未变，套件契约 35/35 通过；
+- 修检查器误报：宿主在 Windows 安装里不打包 macOS 专属的 dsh-cua-macos（cua.patch.yml 里该行仍在、只是 disabled），套件同时镜像了 cua-macos 的配置覆盖行，旧检查把它当缺失包报红；现在「宿主自己的 cua patch 仍声明该名字」也算通过（rc.2 实测同样是 35/35）；
+- rc.3 新默认：电脑操作默认开启、默认提供 computer-use skill（offerSkill 默认 true，会出现在三个预设的 skill 目录）、内置 chat 预设只留 web_search/web_fetch；rc.2 的「随机端口撞 fetch 禁用端口导致启动崩溃」未在 rc.3 修复（main.js 只改了版本号）；rc.3 起系统输入/应用审批有 30 秒超时与拒绝按钮倒计时。
 
 **中文思维链（1.29.0）**
 - 新增插件「中文思维链提醒」（language-nudge）：三个守护预设的每次模型请求末尾追加一条 system 提醒（只改发出的请求，不写入会话）；

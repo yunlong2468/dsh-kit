@@ -127,6 +127,7 @@ dsh-kit\tools\检查兼容性.cmd
 
 | 发行包 | 适用宿主 |
 |---|---|
+| `dsh-suite-1.29.1-0.3.0-rc.3.zip` | **0.3.0-rc.1 / rc.2 / rc.3**（kit 1.29.1 + repair 0.4.5；35/35 契约在 rc.3 解包目录实测通过） |
 | `dsh-suite-1.27.1-0.3.0-rc.1.zip` | **0.3.0-rc.1 与 0.3.0-rc.2**（`engines.dsh: ^0.3.0-rc.1`，同元组预发布均接受） |
 | `dsh-suite-1.27.0.zip` | 0.2.3-alpha.2（最后一个 0.2.x 包） |
 
@@ -137,3 +138,13 @@ dsh-kit\tools\检查兼容性.cmd
 - 升级前：`pre-update-backup.ps1` + `检查兼容性.cmd`（记基线）；
 - 升级后、开会话前：`检查兼容性.cmd`；
 - 两行都绿 → 正常用；有红 → 先回滚，再适配。
+
+## 7. 0.3.0-rc.3 解析（2026-12-16）
+
+- 包：391 → 391（无增删）；388 个版本号 bump；没变的只有 libreoffice-kit、libreoffice-kit-win32-x64、node-addon-system。
+- 实质改动的包：dsh-cua（新增 approvalTimeoutMs、offerSkill 默认 true、skill 正文 13k→18k 字符）、dsh-cua-windows（新原生二进制）、dsh-cua-animations、dsh-app-cast、dsh-user-questions / dsh-client-ui-user-questions（大改）、dsh-client-ui-approval（审批倒计时）、dsh-tool-registry-native（新增 config.allow 工具白名单）、dsh-working-directory / -context、dsh-web-app 与 dsh-sdk-preset 的 chat.patch.yml（chat 预设只留 web_search/web_fetch）、dsh-cordis-host-runner 等。
+- 契约层：dsh-tools、dsh-system-prompt、dsh-tool-registry-ptc、dsh-session、dsh-session-store、dsh-agent-preset、dsh-plugin-manager、dsh-host-webserver、dsh-desktop-host 的 lib 均未变（部分只改 README）。
+- 官方升级指南（dsh/docs/upgrade-guide v0.3.0-rc.2）四项：内置 chat 预设限工具并省略工作目录提示；computer-use skill 默认开启；自动电脑操作默认开启（ui-cua.enabled 缺省为 true）；源码构建者的 make clean 清理旧 CUA 产物。
+- 对本套件：三个预设都有 tool-skill + skill-filesystem，因此 rc.3 起 skill 目录会多出 computer-use 条目（其描述要求每次用 cua 前必须读 18,076 字符的规则）。要恢复旧行为可在 cua-windows / cua-macos 的覆盖行 config 里加 offerSkill: false（补丁整块替换 config，agentPreset: false 要保留）。
+- 没修的问题：rc.3 的 lib/main.js 相对 rc.2 只改了一个版本号；随机端口撞 undici bad port 的启动崩溃仍在。缓解见工具页「动态端口」笔记或等官方。
+- 检查器：修掉 dsh-cua-macos 的平台误报（Windows 安装不带该包，宿主 cua.patch.yml 里该行仍在），rc.2 与 rc.3 均 35/35。

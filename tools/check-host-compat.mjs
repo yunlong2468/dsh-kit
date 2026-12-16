@@ -11,7 +11,8 @@
  * The last two checks are not keyword contracts on host sources:
  *
  *   - every `@deepseek-ai/*` package the kit's own patch names must exist in the
- *     installation, because a renamed row fails at composition, not at import;
+ *     installation (or still be declared by the host's own cua patch, for platform-only rows
+ *     like `cua-macos` on Windows), because a renamed row fails at composition, not at import;
  *   - the profile must declare the same peer set the kit imports, because the
  *     resolver only routes a linked package to the installation's copy at a
  *     position where the importing manifest declares that peer.
@@ -45,6 +46,23 @@ const kitRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 if (!existsSync(asarPath)) {
   console.error(`找不到 ${asarPath}`);
   process.exit(2);
+}
+
+/**
+ * Whether a host bundle patch names this package even though its folder is absent.
+ *
+ * Platform-only rows exist in the host's patch on every OS: `cua-macos` is listed in
+ * `dsh-web-app/cua.patch.yml` but its package is not shipped in the Windows installer.
+ * The kit mirrors that row to pin the provider config, so the name is still a real host
+ * contract; only the folder is missing here. Accept the name while the host patch itself
+ * still declares it.
+ *
+ * @param {string} name - package folder name.
+ * @returns {boolean} true when the host's cua patch mentions `@deepseek-ai/<name>`.
+ */
+function hostPatchMentions(name) {
+  const text = readInside('dsh/node_modules/@deepseek-ai/dsh-web-app/cua.patch.yml');
+  return typeof text === 'string' && text.includes(`'@deepseek-ai/${name}'`);
 }
 
 /**
@@ -263,7 +281,10 @@ if (patch.text === null) {
     missing: [join(kitRoot, 'cordis.patch.yml')],
   });
 } else {
-  const missing = patch.names.filter((specifier) => !hasPackage(specifier.split('/')[1]));
+  const missing = patch.names.filter((specifier) => {
+    const name = specifier.split('/')[1];
+    return !hasPackage(name) && !hostPatchMentions(name);
+  });
   results.push({
     name: '预设引用的宿包包名',
     ok: missing.length === 0,
