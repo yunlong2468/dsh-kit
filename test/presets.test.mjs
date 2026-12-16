@@ -112,18 +112,23 @@ test('the strict suffix speaks the same language as the rest of the preset', () 
 
 test('the language rule covers the reasoning, not just the answer', () => {
   const prompt = fakePrompt();
-  prompt.getSectionOrder = (name) => (name === 'PERSONA_SUFFIX' ? 10200 : 1000);
+  prompt.getSectionOrder = (name) => (name === 'DEPLOYMENT_PERSONA_SUFFIX' ? 10200 : name === 'DEPLOYMENT_PERSONA_PREFIX' ? 0 : 1000);
   applyLanguage(fakeContext(prompt));
-  assert.equal(prompt.registrations.length, 1);
-  const { kind, definition } = prompt.registrations[0];
-  assert.equal(kind, 'section');
-  assert.equal(definition.name, 'kit:reasoning-language');
-  assert.equal(definition.order, 10190, 'sits just before the persona suffix, which stays last');
-  const text = definition.text();
-  assert.match(text, /思维链/);
-  assert.match(text, /中文/);
-  assert.match(text, /工具/, 'tools are the stated exception');
-  assert.doesNotMatch(text, /\{\{/, 'no interpolation variables to resolve');
+  assert.equal(prompt.registrations.length, 2, 'top anchor + the rule before the suffix');
+  for (const entry of prompt.registrations) {
+    assert.equal(entry.kind, 'section');
+    const text = entry.definition.text();
+    assert.match(text, /思维链/);
+    assert.match(text, /中文/);
+    assert.match(text, /工具/, 'tools are the stated exception');
+    assert.doesNotMatch(text, /\{\{/, 'no interpolation variables to resolve');
+  }
+  const bottom = prompt.registrations.find((entry) => entry.definition.name === 'kit:reasoning-language');
+  const top = prompt.registrations.find((entry) => entry.definition.name === 'kit:reasoning-language-top');
+  assert.ok(bottom && top);
+  assert.equal(bottom.definition.order, 10190, 'sits just before the persona suffix, which stays last');
+  assert.equal(top.definition.order, 2, 'short repeat right after the persona prefix');
+  assert.ok(top.definition.order < 1000 && bottom.definition.order > 10000, 'one at each end of the prompt');
 });
 
 test('an unpublished persona-suffix order still places the rule', () => {

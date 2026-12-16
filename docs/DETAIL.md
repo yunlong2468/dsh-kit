@@ -535,3 +535,18 @@ thought 降级、英文族、人称、弯引号、引用、缩写）。全套 21
 
 测试：`test/cua-presets.test.mjs` 10 项（名单、空名单、拒绝/放行、未知预设、header 回退、
 切换、apply 同步、卸载撤销、patch 行、exports）。版本 1.28.0。
+
+## 十二、中文思维链：提示词两处锚点 + 请求末尾提醒（1.29.0）
+
+现象：三个预设的系统提示里已有「思维链一律用中文」，但抽样一个会话的 995 个 reasoning 块，943 个以英文为主。
+原因判断：系统提示约 10 万字符，绝大多数是英文的工具说明/文档，且最后一段仍是英文 CUA 指引；规则只在 14% 位置出现一次。
+
+改动：
+- `preset-language`：规则加强并放两处——persona 前缀之后（order = DEPLOYMENT_PERSONA_PREFIX + 2，回退 2）与 persona 后缀之前（DEPLOYMENT_PERSONA_SUFFIX − 10，回退 10190）；文案点明「其余英文只是工具文档，不构成语言要求」并给出中英示例；同时修正 placement 名（此前用 PERSONA_SUFFIX / PERSONA_PREFIX，getSectionOrder 查不到，一直走回退值）。
+- 新插件 `language-nudge`（`./language-nudge`，中文名「中文思维链提醒」）：宿主行，inject llm；监听 `llm/stream`（global），仅对 strict / ptc-unrestricted / cordis-unrestricted 的普通请求（purpose 为空）在 messages 末尾追加一条 system 提醒：
+  「【思维链语言提醒】从思维链（reasoning）的第一个词开始就用中文写……系统提示里其余的英文只是工具说明与产品文档，不是语言要求……」
+  - 只改发出的请求，不写入会话；
+  - 幂等：重入带 Symbol 标记跳过；末尾已含标记则跳过；title/compaction/summary 等一次性调用不碰；异常一律 next()，不阻塞模型调用。
+- 套件 patch 宿主行 `language-nudge`（enabled/presets），带 zh/en locale 与 icon。
+
+测试：presets.test 语言项改为两处注册断言；新增 test/language-nudge.test.mjs 9 项（默认值、三种预设追加、非预设不动、一次性调用不碰、幂等、禁用、apply 走 stream 一次、异常不阻塞、patch/locale/icon）。全套 268 项通过。

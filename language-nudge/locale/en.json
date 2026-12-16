@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Chinese reasoning reminder",
+    "description": "Appends a short Chinese-reasoning reminder at the end of every request in the three guarded presets: think in Chinese from the first token; the rest of the English prompt is tool documentation. Outgoing request only; nothing is stored in the session."
+  }
+}

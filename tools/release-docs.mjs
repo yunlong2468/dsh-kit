@@ -47,7 +47,7 @@ const install = `# DSH 增强套件 ${version} 安装说明（宿主 ${hostVersi
 2. 打开 DSH → 左侧「插件」→「添加插件」；
 3. 输入框填 **dsh-kit 文件夹的完整绝对路径**（例如 「D:\\dsh-plugins\\dsh-kit」），点「安装」，等它完成；
 4. 再点一次「添加插件」，填 **dsh-repair 文件夹的完整绝对路径**（例如 「D:\\dsh-plugins\\dsh-repair」），点「安装」；
-5. 按提示重启 DSH。重启后在插件页应看到中文名的「意图识别」「伪装」「电脑操作授权」等；会话右下角应出现「🔧 修复」药丸。
+5. 按提示重启 DSH。重启后在插件页应看到中文名的「意图识别」「伪装」「电脑操作授权」「中文思维链提醒」等；会话右下角应出现「🔧 修复」药丸。
 
 - 只接受**绝对路径**（「D:\\...」）；相对路径会报 \`a local path must be absolute\`；
 - DSH 会以 \`link:\` 方式把两个包登记到 profile，并自动加入 \`dsh.profile.bundles\`，不用手工改 \`package.json\`；
@@ -149,6 +149,11 @@ node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/re
 const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${repairVersion}）
 
 ## dsh-kit ${version}
+
+**中文思维链（1.29.0）**
+- 新增插件「中文思维链提醒」（language-nudge）：三个守护预设的每次模型请求末尾追加一条 system 提醒（只改发出的请求，不写入会话）；
+- preset-language 加强：规则同时放在提示词开头与结尾，点明系统提示里其余英文只是工具文档，并修正 placement 名（此前一直走回退值）；
+- 起因：抽样当前会话 995 个推理块，943 个英文为主。
 
 **一键安装：启动前自动备份（1.28.2）**
 - 安装器动任何文件之前，先把 profile 目录、旧版 dsh-kit / dsh-repair、prompt-presets 快照到 「~/.dsh/kit-backups/pre-install-<时间>」；

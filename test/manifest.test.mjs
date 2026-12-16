@@ -50,7 +50,7 @@ const root = new URL('../', import.meta.url);
  */
 function shippedJson() {
   const files = [new URL('package.json', root)];
-  for (const directory of ['locale', 'message-edit/locale', 'prompt-editor/locale', 'refusal-reverse/locale', 'workspace-archive/locale', 'disguise/locale', 'cua-presets/locale']) {
+  for (const directory of ['locale', 'message-edit/locale', 'prompt-editor/locale', 'refusal-reverse/locale', 'workspace-archive/locale', 'disguise/locale', 'cua-presets/locale', 'language-nudge/locale']) {
     let names;
     try {
       names = readdirSync(fileURLToPath(new URL(directory, root)));

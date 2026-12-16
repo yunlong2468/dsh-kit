@@ -486,6 +486,15 @@
           - cordis-unrestricted
           - ptc
         tool: cua
+    # 中文思维链提醒：在三个守护预设的每次请求末尾追加一条“用中文思考”的 system 提醒。
+    - id: language-nudge
+      name: '@local/dsh-kit/language-nudge'
+      config:
+        enabled: true
+        presets:
+          - strict
+          - ptc-unrestricted
+          - cordis-unrestricted
     # 伪装：单独一个插件，只在这三个预设里生效；开关在输入栏「审批」右侧。
     - id: disguise
       name: '@local/dsh-kit/disguise'
