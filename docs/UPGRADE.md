@@ -127,6 +127,7 @@ dsh-kit\tools\检查兼容性.cmd
 
 | 发行包 | 适用宿主 |
 |---|---|
+| `dsh-suite-1.29.3-0.3.0-rc.4.zip` | **0.3.0-rc.1 ~ rc.4**（kit 1.29.3 + repair 0.4.5；35/35 契约在 rc.4 解包目录实测通过） |
 | `dsh-suite-1.29.1-0.3.0-rc.3.zip` | **0.3.0-rc.1 / rc.2 / rc.3**（kit 1.29.1 + repair 0.4.5；35/35 契约在 rc.3 解包目录实测通过） |
 | `dsh-suite-1.27.1-0.3.0-rc.1.zip` | **0.3.0-rc.1 与 0.3.0-rc.2**（`engines.dsh: ^0.3.0-rc.1`，同元组预发布均接受） |
 | `dsh-suite-1.27.0.zip` | 0.2.3-alpha.2（最后一个 0.2.x 包） |
@@ -148,3 +149,16 @@ dsh-kit\tools\检查兼容性.cmd
 - 对本套件：三个预设都有 tool-skill + skill-filesystem，因此 rc.3 起 skill 目录会多出 computer-use 条目（其描述要求每次用 cua 前必须读 18,076 字符的规则）。要恢复旧行为可在 cua-windows / cua-macos 的覆盖行 config 里加 offerSkill: false（补丁整块替换 config，agentPreset: false 要保留）。
 - 没修的问题：rc.3 的 lib/main.js 相对 rc.2 只改了一个版本号；随机端口撞 undici bad port 的启动崩溃仍在。缓解见工具页「动态端口」笔记或等官方。
 - 检查器：修掉 dsh-cua-macos 的平台误报（Windows 安装不带该包，宿主 cua.patch.yml 里该行仍在），rc.2 与 rc.3 均 35/35。
+
+## 8. 0.3.0-rc.4 检查（2026-12-17）
+
+- 包 391 → 391、文件 23208 → 23208（无增删）；381 个包 bump（cordis 系 6 个、libreoffice-kit 2 个、node-addon-system、schemastery 未变）。
+- 实质改动仅 3 个宿主包 + 原生二进制 + 依赖：
+  - dsh-tool-bash：description 执行时可选（顶层 required 仍写 description+command；传了必须非空白）；presentBashCall 无 description 时省略 content/description 字段；
+  - dsh-client-ui-tool：terminal-card-model 识别省略 description 的一次性 bash（用结果里的 cwd 判定）；client.js 同步；
+  - 原生重编译：dsh-cua-windows、dsh-cua-animations、dsh-app-cast、lib/native（frame-forwarding 等，大小不变 hash 变）；
+  - @babel/runtime、@smithy/core、ws 版本更新；其余同一行差异都是版本号/commit hash（client-modules 的 commit 4dc8703→63fc956）。
+- 契约层：dsh-tools、dsh-system-prompt、dsh-tool-registry-ptc、dsh-cua(lib)、dsh-session、dsh-session-store、dsh-agent-preset、dsh-plugin-manager、dsh-host-webserver、dsh-desktop-host 均未变。
+- upgrade-guide 与 rc.3 完全相同（没有新增迁移条目）。
+- main.js 相对 rc.3 只改 desktopClientVersion → 随机端口 bad port 启动崩溃仍在。
+- 检查器：rc.3（已装）与 rc.4（解包）均 35/35，无需改检查器，无需改套件代码。

@@ -68,7 +68,7 @@ profile 的 \`package.json\` 开头带了 UTF-8 BOM 时会这样。**双击 \`�
 
 ## 宿主兼容（重要）
 
-本包面向 **0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3**（「engines.dsh」= 「^0.3.0-rc.1」，三者都在范围内）。
+本包面向 **0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3 / 0.3.0-rc.4**（「engines.dsh」= 「^0.3.0-rc.1」，四者都在范围内）。
 
 - **0.2.x 请继续用 1.27.0 发行包**。1.27.1 把预设里的工具行改成 0.3.0 的名字
   （「dsh-tool-office」→「dsh-tool-document」、「dsh-tool-executor-ptc」→「dsh-tool-registry-ptc」），
@@ -149,6 +149,13 @@ node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/re
 const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${repairVersion}）
 
 ## dsh-kit ${version}
+
+**rc.4 兼容确认（1.29.3）**
+- 解包 0.3.0-rc.4 安装包核对：391 个包无增删、23208 个文件无增删；381 个包版本号 bump；套件契约 35/35 通过，无需改代码；
+- rc.4 实质改动：dsh-tool-bash 执行时允许省略 description（schema 顶层仍列 required: description+command，传了必须非空白）；dsh-client-ui-tool 的终端卡片适配省略 description 的一次性 bash（按 cwd 识别）；
+- 原生重编译：dsh-cua-windows / dsh-cua-animations / dsh-app-cast 二进制、lib/native 的 frame-forwarding 等；依赖更新 @babel/runtime、@smithy/core、ws；
+- 其余包仅版本号/构建号变化（main.js 也只把 desktopClientVersion 改成 rc.4）；upgrade-guide 没有新增迁移条目；
+- rc.2 的随机端口 bad port 启动崩溃仍未修（dsh-host-webserver / dsh-desktop-host 未改）。
 
 **中文思考提醒：条件化（1.29.3）**
 - 1.29.2 去掉了每请求提醒后，测试会话 4 个 reasoning 块里 3 个又回到英文为主；1.29.3 改为只在「上一步思考偏英文」时，才在请求末尾补一句「请用中文思考和回答。」
