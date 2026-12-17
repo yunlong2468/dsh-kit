@@ -14,4 +14,4 @@ import "./settings.test.mjs";
 import "./intent-panel.test.mjs";
 import "./plugin-wiring.test.mjs";
 import "./cua-presets.test.mjs";
-import "./language-nudge.test.mjs";
+import "./switch-latency.test.mjs";

@@ -32,9 +32,6 @@
           # model gets neither the checkout guidance nor the Web GUI URL.
           - id: harness-mute
             name: '@local/dsh-kit/harness-mute'
-          # 中文思维链与中文回答；英文只留在工具、命令、代码、路径、日志原文里。
-          - id: preset-language
-            name: '@local/dsh-kit/preset-language'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -304,9 +301,6 @@
           # model gets neither the checkout guidance nor the Web GUI URL.
           - id: harness-mute
             name: '@local/dsh-kit/harness-mute'
-          # 中文思维链与中文回答；英文只留在工具、命令、代码、路径、日志原文里。
-          - id: preset-language
-            name: '@local/dsh-kit/preset-language'
 
     - id: preset-cordis-unrestricted
       name: '@deepseek-ai/dsh-agent-preset'
@@ -452,9 +446,6 @@
           # model gets neither the checkout guidance nor the Web GUI URL.
           - id: harness-mute
             name: '@local/dsh-kit/harness-mute'
-          # 中文思维链与中文回答；英文只留在工具、命令、代码、路径、日志原文里。
-          - id: preset-language
-            name: '@local/dsh-kit/preset-language'
           - id: preset-intent-note
             name: '@local/dsh-kit/preset-intent-note'
 
@@ -486,15 +477,6 @@
           - cordis-unrestricted
           - ptc
         tool: cua
-    # 中文思考提醒（1.29.3）：仅当上一步的 reasoning 偏英文时，在请求末尾补一句「请用中文思考和回答。」；连续两步中文后自动停发（默认开启）。
-    - id: language-nudge
-      name: '@local/dsh-kit/language-nudge'
-      config:
-        enabled: true
-        presets:
-          - strict
-          - ptc-unrestricted
-          - cordis-unrestricted
     # 伪装：单独一个插件，只在这三个预设里生效；开关在输入栏「审批」右侧。
     - id: disguise
       name: '@local/dsh-kit/disguise'

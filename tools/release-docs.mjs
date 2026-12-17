@@ -47,7 +47,7 @@ const install = `# DSH 增强套件 ${version} 安装说明（宿主 ${hostVersi
 2. 打开 DSH → 左侧「插件」→「添加插件」；
 3. 输入框填 **dsh-kit 文件夹的完整绝对路径**（例如 「D:\\dsh-plugins\\dsh-kit」），点「安装」，等它完成；
 4. 再点一次「添加插件」，填 **dsh-repair 文件夹的完整绝对路径**（例如 「D:\\dsh-plugins\\dsh-repair」），点「安装」；
-5. 按提示重启 DSH。重启后在插件页应看到中文名的「意图识别」「伪装」「电脑操作授权」「中文思维链提醒」等；会话右下角应出现「🔧 修复」药丸。
+5. 按提示重启 DSH。重启后在插件页应看到中文名的「意图识别」「伪装」「电脑操作授权」等；会话右下角应出现「🔧 修复」药丸。
 
 - 只接受**绝对路径**（「D:\\...」）；相对路径会报 \`a local path must be absolute\`；
 - DSH 会以 \`link:\` 方式把两个包登记到 profile，并自动加入 \`dsh.profile.bundles\`，不用手工改 \`package.json\`；
@@ -156,6 +156,11 @@ const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${r
 - 原生重编译：dsh-cua-windows / dsh-cua-animations / dsh-app-cast 二进制、lib/native 的 frame-forwarding 等；依赖更新 @babel/runtime、@smithy/core、ws；
 - 其余包仅版本号/构建号变化（main.js 也只把 desktopClientVersion 改成 rc.4）；upgrade-guide 没有新增迁移条目；
 - rc.2 的随机端口 bad port 启动崩溃仍未修（dsh-host-webserver / dsh-desktop-host 未改）。
+
+**1.30.0：移除中文思考提示词注入；三处控件首帧就绪**
+- 移除让 AI 用中文思考的提示词注入：删掉 preset-language（三个预设的中文语言分节）与 language-nudge（请求末尾提醒），系统提示不再要求中文思考；
+- 审批 / 伪装开关、意图识别配置页签改用会话投影 useProjection('agentPreset') 首帧判定受守护预设并立即显示 / 注册，不再等 host 会话注册表 hydrate；
+- 实测前（debug.log）：审批 / 伪装约 1.6 s、意图识别配置约 3.0 s；改后首帧即出现（测试断言 < 100 ms），主机确认仍在后台进行；回退重试间隔也改为快速递增序列。
 
 **中文思考提醒：条件化（1.29.3）**
 - 1.29.2 去掉了每请求提醒后，测试会话 4 个 reasoning 块里 3 个又回到英文为主；1.29.3 改为只在「上一步思考偏英文」时，才在请求末尾补一句「请用中文思考和回答。」

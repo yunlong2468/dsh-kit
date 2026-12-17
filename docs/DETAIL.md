@@ -536,7 +536,7 @@ thought 降级、英文族、人称、弯引号、引用、缩写）。全套 21
 测试：`test/cua-presets.test.mjs` 10 项（名单、空名单、拒绝/放行、未知预设、header 回退、
 切换、apply 同步、卸载撤销、patch 行、exports）。版本 1.28.0。
 
-## 十二、中文思维链：提示词两处锚点 + 请求末尾提醒（1.29.0）
+## 十二、中文思维链：提示词两处锚点 + 请求末尾提醒（1.29.0）→ **1.30.0 已移除**
 
 现象：三个预设的系统提示里已有「思维链一律用中文」，但抽样一个会话的 995 个 reasoning 块，943 个以英文为主。
 原因判断：系统提示约 10 万字符，绝大多数是英文的工具说明/文档，且最后一段仍是英文 CUA 指引；规则只在 14% 位置出现一次。
@@ -551,7 +551,7 @@ thought 降级、英文族、人称、弯引号、引用、缩写）。全套 21
 
 测试：presets.test 语言项改为两处注册断言；新增 test/language-nudge.test.mjs 9 项（默认值、三种预设追加、非预设不动、一次性调用不碰、幂等、禁用、apply 走 stream 一次、异常不阻塞、patch/locale/icon）。全套 268 项通过。
 
-## 十三、弱化语言提醒：移除每请求的末尾提醒，语言偏好改为一句话（1.29.2）
+## 十三、弱化语言提醒：移除每请求的末尾提醒，语言偏好改为一句话（1.29.2）→ **1.30.0 已移除**
 
 现象（用户反馈）：实际使用里「工作步骤」频繁出现「继续使用中文推理」这类句子，干扰思考。
 排查：当前会话 2338 个 reasoning 块中 29 个块出现 88 次「继续…中文」自我提醒（「继续使用中文」36 次、「继续中文」25 次、「继续用中文」8 次等）；
@@ -567,7 +567,7 @@ thought 降级、英文族、人称、弯引号、引用、缩写）。全套 21
 
 测试：presets.test 断言更新（不再要求出现「思维链」，改为断言不出现 思维链|reasoning 与 最高优先级|一律|务必|必须）；language-nudge.test 增加 patch 行 enabled:false 断言。全套 268 项通过。
 
-## 十四、中文思考提醒：只在上一步偏英文时补一句（1.29.3）
+## 十四、中文思考提醒：只在上一步偏英文时补一句（1.29.3）→ **1.30.0 已移除**
 
 用户测试会话 session-9dfc9a8c（cordis-unrestricted，1.29.2 的宽松提示 + 无末尾提醒）：4 个 reasoning 块只有第 1 步中文为主（475 汉字 / 84 英文词），
 第 2–4 步漂回英文（62/225、44/271、781/1915）。说明「平静的一句话」不够，而 1.29.0 的每请求强提醒又会让模型复述。
@@ -581,3 +581,27 @@ thought 降级、英文族、人称、弯引号、引用、缩写）。全套 21
 - 不改会话记录，不写 profile。
 
 测试：language-nudge.test.mjs 重写为 9 项（默认值与文案、reasoningLanguage、lastReasoningLanguage、状态机、首步静默/漂移补一句/重入跳过/连续中文后安静、仅三个预设、一次性调用不碰、已提醒跳过、enabled:false 不注册、patch enabled:true 与 locale/icon）。全套 268 项通过。
+
+## 十五、1.30.0：移除中文思考提示词注入；审批 / 伪装 / 意图识别配置首帧就绪
+
+### 1. 移除语言提示词注入
+删掉 `preset-language`（三个预设里的两处中文语言分节）与 `language-nudge`（请求末尾提醒插件，含 locale/icon/导出/测试）：
+- cordis.patch.yml：3 条 preset-language 行 + 1 条 language-nudge 行（含注释）删除；
+- package.json exports：去掉 ./preset-language、./language-nudge、./language-nudge/locale/*.json、./language-nudge/icon；
+- 删除 lib/preset-language、lib/language-nudge、language-nudge/、test/language-nudge.test.mjs；presets.test 去掉 3 个语言测试与 applyLanguage import；manifest locale 清单去掉 language-nudge；
+- 系统提示不再注入任何「用中文思考」的要求（「思维链」相关只有意图识别的功能名词）。
+
+### 2. 审批、伪装、意图识别配置：从 ~1.6s / ~3.0s 到首帧（<100ms）
+debug.log 时间线（2026-12-17 13:10，切到 e38a3b1d 会话）：
+- 13:10:08.237 session-captured；08.267 policy-get → host `guarded-check hasSession:false, active:false`（host 会话注册表还没 hydrate）；
+- 09.848 host 才 `hasSession:true, preset:cordis-unrestricted, active:true` → 审批 / 伪装开关出现（约 1.61s，靠 askPolicy 800ms 重试）；
+- 11.263 policy-get active:true → 11.266 intent-tab-registered（约 3.03s，靠 3s 轮询）。
+
+1.30.0 客户端（lib/message-edit/client.js）：
+- 每个 session-scope slot 都带 `useProjection`（SessionStandardProps）：新增 `useGuardedPreset(props)` 读 `useProjection('agentPreset')`（host 计算的 string|null 投影，已在首帧里）；
+- PolicySwitch / DisguiseSwitch：投影是 guarded → 首次 effect 立即 setMode/setOn（用上次 host 值缓存 lastRefusalMode / lastDisguiseOn，默认 ask / true），首帧就渲染；policy 路由仍在后台请求确认，回来以 host 为准；投影明确非守护（ptc/standard/null）→ 不显示、不请求；投影未知 → 保留原 host 确认路径；
+- IntentTabGate：投影是 guarded → 在该次 commit 的 effect 里同步注册 conversation.view 页签（report via:promotion），不 fetch、不轮询；投影是 other → 不注册；unknown → 原同步 + 3s 轮询回退；
+- askPolicy 重试间隔从 800ms·n 改成 ASK_POLICY_RETRY_DELAYS = [80,120,200,300,450,650,900,1200,1600,2000,3000]（回退路径也更快）；
+- 新增测试 seam：exports.setTestHooks / useGuardedPreset / GUARDED_PRESETS / ASK_POLICY_RETRY_DELAYS。
+
+测试：新增 test/switch-latency.test.mjs 6 项（投影分类；审批开关首帧出现 <100ms 且后台确认后更新；伪装同理；非守护投影不显示不请求；意图识别页签首帧同步注册不请求；无投影回退路径）。全套 258 项通过。

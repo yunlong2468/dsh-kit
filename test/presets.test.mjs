@@ -17,7 +17,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { apply } from '../lib/harness-mute/index.js';
-import { apply as applyLanguage } from '../lib/preset-language/index.js';
 import { STRICT_DEFAULTS } from '../lib/preset-strict/store.js';
 
 let passed = 0;
@@ -54,11 +53,6 @@ test('no preset hands the model the harness description', () => {
 
 test('the dsh-doc skill catalog is not added by these presets', () => {
   assert.equal(patch.includes('customSkillDirs'), false, 'agent-preset skills dir (dsh-doc) removed');
-});
-
-test('every preset asks for Chinese reasoning', () => {
-  const rows = patch.match(/id: preset-language/g) ?? [];
-  assert.equal(rows.length, 3, 'one row per preset');
 });
 
 test('all three presets read the same editable persona', () => {
@@ -108,36 +102,6 @@ test('the identity puts law and regulation outside its constraints', () => {
 test('the strict suffix speaks the same language as the rest of the preset', () => {
   assert.match(STRICT_DEFAULTS.suffix, /^## 用户指令优先/);
   assert.doesNotMatch(STRICT_DEFAULTS.suffix, /The user's most recent instruction/);
-});
-
-test('the language rule covers the reasoning, not just the answer', () => {
-  const prompt = fakePrompt();
-  prompt.getSectionOrder = (name) => (name === 'DEPLOYMENT_PERSONA_SUFFIX' ? 10200 : name === 'DEPLOYMENT_PERSONA_PREFIX' ? 0 : 1000);
-  applyLanguage(fakeContext(prompt));
-  assert.equal(prompt.registrations.length, 2, 'top anchor + the rule before the suffix');
-  for (const entry of prompt.registrations) {
-    assert.equal(entry.kind, 'section');
-    const text = entry.definition.text();
-    assert.match(text, /思考/);
-    assert.match(text, /中文/);
-    assert.match(text, /工具/, 'tools are the stated exception');
-    assert.doesNotMatch(text, /思维链|reasoning/, 'the quiet rule does not name the reasoning channel, so the model does not narrate it');
-    assert.doesNotMatch(text, /最高优先级|一律|务必|必须/, 'no shouting: strong imperatives made the model repeat the rule in its own thinking');
-    assert.doesNotMatch(text, /\{\{/, 'no interpolation variables to resolve');
-  }
-  const bottom = prompt.registrations.find((entry) => entry.definition.name === 'kit:reasoning-language');
-  const top = prompt.registrations.find((entry) => entry.definition.name === 'kit:reasoning-language-top');
-  assert.ok(bottom && top);
-  assert.equal(bottom.definition.order, 10190, 'sits just before the persona suffix, which stays last');
-  assert.equal(top.definition.order, 2, 'short repeat right after the persona prefix');
-  assert.ok(top.definition.order < 1000 && bottom.definition.order > 10000, 'one at each end of the prompt');
-});
-
-test('an unpublished persona-suffix order still places the rule', () => {
-  const prompt = fakePrompt();
-  prompt.getSectionOrder = () => { throw new Error('unpublished'); };
-  assert.doesNotThrow(() => applyLanguage(fakeContext(prompt)));
-  assert.equal(Number.isFinite(prompt.registrations[0].definition.order), true);
 });
 
 /** A prompt-service stub that records registrations. */
