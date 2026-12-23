@@ -68,7 +68,7 @@ profile 的 \`package.json\` 开头带了 UTF-8 BOM 时会这样。**双击 \`�
 
 ## 宿主兼容（重要）
 
-本包面向 **0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3 / 0.3.0-rc.4**（「engines.dsh」= 「^0.3.0-rc.1」，四者都在范围内）。
+本包面向 **0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3 / 0.3.0-rc.4 / 0.3.0-rc.5**（「engines.dsh」= 「^0.3.0-rc.1」，五者都在范围内）。
 
 - **0.2.x 请继续用 1.27.0 发行包**。1.27.1 把预设里的工具行改成 0.3.0 的名字
   （「dsh-tool-office」→「dsh-tool-document」、「dsh-tool-executor-ptc」→「dsh-tool-registry-ptc」），
@@ -156,6 +156,12 @@ const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${r
 - 原生重编译：dsh-cua-windows / dsh-cua-animations / dsh-app-cast 二进制、lib/native 的 frame-forwarding 等；依赖更新 @babel/runtime、@smithy/core、ws；
 - 其余包仅版本号/构建号变化（main.js 也只把 desktopClientVersion 改成 rc.4）；upgrade-guide 没有新增迁移条目；
 - rc.2 的随机端口 bad port 启动崩溃仍未修（dsh-host-webserver / dsh-desktop-host 未改）。
+
+**rc.5 兼容确认（1.30.0）**
+- 解包 0.3.0-rc.5 安装包核对：391 个包无增删、381 个版本 bump；文件 23208 → 23217（+10 / −1，均为依赖包源码与文档变动）；套件契约 35/35 通过，无需改代码；
+- rc.5 实质改动：dsh-tool-pwsh 的 description 执行时可省略（与 rc.4 的 bash 一致）；dsh-client-ui-tool 终端卡片支持省略 description 的 pwsh、并把「超时后转后台」的命令按无退出状态展示（isSpilledShellCall → isStatuslessShellCall）；
+- 原生二进制重编译（dsh-cua-windows / dsh-cua-animations / dsh-app-cast / lib/native）；依赖更新 lru-cache、@smithy/core、@aws-sdk/*、ws、jwa；其余单行差异为版本号 / commit hash；
+- upgrade-guide 未新增 v0.3.0-rc.4 条目（与 rc.4 包内文档一致）；rc.2 的随机端口 bad port 启动崩溃仍未修（main.js 只改 desktopClientVersion）。
 
 **1.30.0：移除中文思考提示词注入；三处控件首帧就绪**
 - 移除让 AI 用中文思考的提示词注入：删掉 preset-language（三个预设的中文语言分节）与 language-nudge（请求末尾提醒），系统提示不再要求中文思考；

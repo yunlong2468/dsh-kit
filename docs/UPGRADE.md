@@ -127,6 +127,7 @@ dsh-kit\tools\检查兼容性.cmd
 
 | 发行包 | 适用宿主 |
 |---|---|
+| `dsh-suite-1.30.0-0.3.0-rc.5.zip` | **0.3.0-rc.1 ~ rc.5**（kit 1.30.0 + repair 0.4.5；35/35 契约在 rc.5 解包目录实测通过） |
 | `dsh-suite-1.29.3-0.3.0-rc.4.zip` | **0.3.0-rc.1 ~ rc.4**（kit 1.29.3 + repair 0.4.5；35/35 契约在 rc.4 解包目录实测通过） |
 | `dsh-suite-1.29.1-0.3.0-rc.3.zip` | **0.3.0-rc.1 / rc.2 / rc.3**（kit 1.29.1 + repair 0.4.5；35/35 契约在 rc.3 解包目录实测通过） |
 | `dsh-suite-1.27.1-0.3.0-rc.1.zip` | **0.3.0-rc.1 与 0.3.0-rc.2**（`engines.dsh: ^0.3.0-rc.1`，同元组预发布均接受） |
@@ -162,3 +163,16 @@ dsh-kit\tools\检查兼容性.cmd
 - upgrade-guide 与 rc.3 完全相同（没有新增迁移条目）。
 - main.js 相对 rc.3 只改 desktopClientVersion → 随机端口 bad port 启动崩溃仍在。
 - 检查器：rc.3（已装）与 rc.4（解包）均 35/35，无需改检查器，无需改套件代码。
+
+## 9. 0.3.0-rc.5 检查（2026-12-23）
+
+- @deepseek-ai 包 391 → 391（无增删），381 个版本号 bump（cordis 系 6 个、libreoffice-kit 2 个、node-addon-system、schemastery 未变）；整包文件 23208 → 23217（+10 / −1，全部来自依赖包 lru-cache / @aws-sdk / jwa 的源码与元数据文件）。
+- 实质改动：
+  - dsh-tool-pwsh：description 执行时可省略（同 rc.4 的 bash）；presentPwshCall 无 description 时省略 content/description；
+  - dsh-client-ui-tool：terminal-card-model 支持省略 description 的 pwsh（按 cwd 判一次性命令）；isSpilledShellCall → isStatuslessShellCall，新增 PROMOTED_MARKER（「[still running after …ms; moved to background job …]」超时转后台的命令按无退出状态展示）；bash-sample.tsx 同步；lib/client.js 同步；
+  - 原生重编译：dsh-cua-windows、dsh-cua-animations、dsh-app-cast、lib/native（frame-forwarding 等，大小不变 hash 变）；
+  - 依赖更新：lru-cache（25 文件）、@smithy/core、@aws-sdk/nested-clients、@aws-sdk/core、ws、jwa；其余单行差异是版本号/commit hash（client-modules commit 63fc956 → 2166715）。
+- 契约层：dsh-tools、dsh-system-prompt、dsh-tool-registry-ptc、dsh-cua（lib）、dsh-session、dsh-session-store、dsh-agent-preset、dsh-plugin-manager、dsh-host-webserver、dsh-desktop-host、dsh-client-ui-slots 等均未变。
+- upgrade-guide 无新增 v0.3.0-rc.4 条目（未变）。
+- main.js 相对 rc.4 只改 desktopClientVersion → 随机端口 bad port 启动崩溃仍在。
+- 检查器：rc.4（已装）与 rc.5（解包）均 35/35，无需改代码；发行包 dsh-suite-1.30.0-0.3.0-rc.5.zip 仅更新文档/变更记录。
