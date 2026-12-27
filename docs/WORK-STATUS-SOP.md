@@ -21,7 +21,7 @@
 | 写入耗时 | ≤ 1 | s | 落盘到 JSON 保存完 |
 | 灰度一轮 | ≤ 10 | min | 一个三步任务 |
 | 回滚耗时 | ≤ 60 | s | 备份覆盖回去 |
-| 前置条件 | DSH ≥ 0.2.3-alpha.2；strict 预设已启用且含 `tool-todo`；`C:\Users\yunlong2468\.dsh\prompt-presets` 可写 | — | 三项缺一不可 |
+| 前置条件 | DSH ≥ 0.2.3-alpha.2；strict 预设已启用且含 `tool-todo`；`C:\Users\you\.dsh\prompt-presets` 可写 | — | 三项缺一不可 |
 
 两条显示通道（不新增代码，只靠提示词约束）：
 
@@ -36,9 +36,9 @@
 - 条件：`strict.json` 存在，且当前 suffix 末行为 `先动手再解释 · 发出前自检`
 
 ```powershell
-$src = 'C:\Users\yunlong2468\.dsh\prompt-presets\strict.json'
+$src = 'C:\Users\you\.dsh\prompt-presets\strict.json'
 Copy-Item $src "$src.bak-$(Get-Date -Format yyyyMMdd-HHmmss)" -Force
-Get-ChildItem 'C:\Users\yunlong2468\.dsh\prompt-presets\strict.json*' | Select-Object Name,Length
+Get-ChildItem 'C:\Users\you\.dsh\prompt-presets\strict.json*' | Select-Object Name,Length
 ```
 
 通过条件：出现 1 个 `.bak-*` 文件，大小与原文件一致（2137 字节）。
@@ -71,7 +71,7 @@ S5 没有 completed 的步骤不许写成已完成；失败步骤在答复末尾
 ```powershell
 @'
 const fs = require('node:fs')
-const p = 'C:\\Users\\yunlong2468\\.dsh\\prompt-presets\\strict.json'
+const p = 'C:\\Users\\you\\.dsh\\prompt-presets\\strict.json'
 const j = JSON.parse(fs.readFileSync(p, 'utf8'))
 const section = `
 ## 工作状态（每步都显示）
@@ -99,7 +99,7 @@ console.log('suffix chars:', j.suffix.length)
 - 条件：第 3 步退出码为 0
 
 ```powershell
-$p = 'C:\Users\yunlong2468\.dsh\prompt-presets\strict.json'
+$p = 'C:\Users\you\.dsh\prompt-presets\strict.json'
 node -e "const j=require(process.argv[1]);const s=j.suffix;console.log('S1-S5:',(s.match(/^S[1-5] /gm)||[]).length);console.log('tail:',JSON.stringify(s.slice(-30)));console.log('len:',j.prefix.length+j.suffix.length)" $p
 ```
 
@@ -115,7 +115,7 @@ node -e "const j=require(process.argv[1]);const s=j.suffix;console.log('S1-S5:',
 测试输入：
 
 ```text
-三步做完：①列出 D:\上班的文件 下最大的 3 个文件 ②按大小排序写成一行 ③把结果保存成 D:\上班的文件\largest.txt
+三步做完：①列出 D:\workspace 下最大的 3 个文件 ②按大小排序写成一行 ③把结果保存成 D:\workspace\largest.txt
 ```
 
 期望在工作步骤里看到：
@@ -137,8 +137,8 @@ node -e "const j=require(process.argv[1]);const s=j.suffix;console.log('S1-S5:',
 - 条件：第 5 步出现 0 条状态行，或写入报错
 
 ```powershell
-$bak = Get-ChildItem 'C:\Users\yunlong2468\.dsh\prompt-presets\strict.json.bak-*' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-Copy-Item $bak.FullName 'C:\Users\yunlong2468\.dsh\prompt-presets\strict.json' -Force
+$bak = Get-ChildItem 'C:\Users\you\.dsh\prompt-presets\strict.json.bak-*' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+Copy-Item $bak.FullName 'C:\Users\you\.dsh\prompt-presets\strict.json' -Force
 ```
 
 ## 7 成品标准（验收判据）

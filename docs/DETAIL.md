@@ -166,7 +166,7 @@
 打包版没有控制台，所以客户端每次加载都会往 `debug.log` 写一行 `row-census`：
 
 ```powershell
-Get-Content 'D:\上班的文件\科能未来金刚\普通需求专用\无限制模式\dsh-kit\debug.log' |
+Get-Content 'D:\dsh-plugins\dsh-kit\debug.log' |
   Select-String '"kind":"row-census"' | Select-Object -Last 1
 ```
 
@@ -191,7 +191,7 @@ Invoke-RestMethod -Method Post -Uri "$env:DSH_WEB_URL/message-edit/guard-probe" 
 旁边有一个**独立**的组合包 `@local/dsh-repair`（不 import 任何 DSH 内部包、没有客户端半边），它不依赖本套件，所以套件加载不了时它照样能起来：
 
 ```powershell
-cd 'D:\上班的文件\科能未来金刚\普通需求专用\无限制模式\dsh-repair'
+cd 'D:\dsh-plugins\dsh-repair'
 node bin/kit-repair.mjs diagnose      # 清单编码 / JSON / 语法 / 客户端 bundle / git 一次看完
 node bin/kit-repair.mjs fix-encoding  # 去 BOM（带备份）
 node bin/kit-repair.mjs snapshot      # 动 git 之前先存档

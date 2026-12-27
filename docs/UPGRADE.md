@@ -10,12 +10,12 @@
 ### 0.1 备份
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File "D:\上班的文件\科能未来金刚\普通需求专用\无限制模式\dsh-kit\tools\pre-update-backup.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "D:\dsh-plugins\dsh-kit\tools\pre-update-backup.ps1"
 ```
 
 > `-File` 按**当前目录**解析相对路径。PowerShell 提示符停在 `C:\Users\<你>` 时，
 > 写 `dsh-kit\tools\...` 会报「实际参数不存在」。要么用上面的绝对路径，要么先
-> `cd "D:\上班的文件\科能未来金刚\普通需求专用\无限制模式"` 再运行。
+> `cd "D:\dsh-plugins"` 再运行。
 
 生成 `D:\DSH-backups\<版本>-<时间>\`：
 
@@ -30,7 +30,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "D:\上班的文件\科能�
 ### 0.2 确认基线
 
 ```
-"D:\上班的文件\科能未来金刚\普通需求专用\无限制模式\dsh-kit\tools\检查兼容性.cmd"
+"D:\dsh-plugins\dsh-kit\tools\检查兼容性.cmd"
 ```
 
 （这个脚本用 `%~dp0` 定位自身，双击或在任意目录执行都可以。）
