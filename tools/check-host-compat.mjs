@@ -31,6 +31,7 @@
  */
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -40,8 +41,13 @@ const appFlag = argv.indexOf('--app');
 const appDir = appFlag >= 0 ? argv[appFlag + 1] : (process.env.DSH_APP_DIR ?? 'D:\\APP\\DSH');
 const asarPath = join(appDir, 'resources', 'app.asar');
 const asarRoot = `${asarPath}/dsh/node_modules/@deepseek-ai`;
-/** This kit's root: the check lives in `<kit>/tools/`. */
-const kitRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+/**
+ * This kit's root. In the repo the check lives in `<kit>/tools/` (parent is the kit);
+ * in a release the same file sits at the suite root beside `dsh-kit/` and `dsh-repair/`.
+ */
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+const kitRoot = [dirname(scriptDir), join(scriptDir, 'dsh-kit')]
+  .find((dir) => existsSync(join(dir, 'cordis.patch.yml'))) ?? dirname(scriptDir);
 
 if (!existsSync(asarPath)) {
   console.error(`找不到 ${asarPath}`);
@@ -324,6 +330,48 @@ results.push({
   ok: peers.ok,
   why: 'linked 插件只对已声明 peer 的包走宿主的副本',
   missing: peers.missing,
+});
+
+/**
+ * Whether the suite's own manifests admit this host version.
+ *
+ * The host gates a plugin (or bundle) on `engines.dsh` before loading it: a range
+ * that stops at 0.3.0-rc.1 makes 0.4.0-rc.1 list the whole suite as
+ * "版本不兼容·未运行" — no row loads. A host upgrade therefore needs this range
+ * widened even when every contract below still exists. The host's own semver
+ * (with includePrerelease, exactly as dsh-app-boot evaluates it) decides.
+ *
+ * @returns {{ ok: boolean, missing: string[] }} whether both manifests accept hostVersion.
+ */
+function enginesAcceptHost() {
+  let semver;
+  try {
+    semver = createRequire(import.meta.url)(join(asarPath, 'dsh', 'node_modules', 'semver'));
+  } catch {
+    return { ok: false, missing: ['宿主自带的 semver 读不到，无法评估 engines.dsh'] };
+  }
+  const bad = [];
+  const manifests = [['dsh-kit', join(kitRoot, 'package.json')]];
+  const repairDir = join(kitRoot, '..', 'dsh-repair');
+  if (existsSync(join(repairDir, 'package.json'))) manifests.push(['dsh-repair', join(repairDir, 'package.json')]);
+  for (const [label, file] of manifests) {
+    let manifest;
+    try { manifest = JSON.parse(readFileSync(file, 'utf8')); } catch { bad.push(label + ': package.json 读不到'); continue; }
+    const range = manifest.engines?.dsh;
+    if (typeof range !== 'string' || range.trim() === '') { bad.push(label + ': 缺 engines.dsh'); continue; }
+    let ok = false;
+    try { ok = semver.satisfies(hostVersion, range, { includePrerelease: true }); } catch { ok = false; }
+    if (!ok) bad.push(label + ' engines.dsh = "' + range + '" 不接受宿主 ' + hostVersion);
+  }
+  return { ok: bad.length === 0, missing: bad };
+}
+
+const engines = enginesAcceptHost();
+results.push({
+  name: 'engines.dsh 接受当前宿主版本',
+  ok: engines.ok,
+  why: '宿主先按 engines.dsh 放行；范围不包含新版本时整套「版本不兼容·未运行」',
+  missing: engines.missing,
 });
 
 const failed = results.filter((entry) => entry.ok !== true);

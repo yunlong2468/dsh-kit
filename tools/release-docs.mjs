@@ -68,7 +68,9 @@ profile 的 \`package.json\` 开头带了 UTF-8 BOM 时会这样。**双击 \`�
 
 ## 宿主兼容（重要）
 
-本包面向 **0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3 / 0.3.0-rc.4 / 0.3.0-rc.5**（「engines.dsh」= 「^0.3.0-rc.1」，五者都在范围内）。
+本包面向 **0.3.0-rc.1 ~ rc.5 / 0.4.0-rc.1**（「engines.dsh」= 「^0.3.0-rc.1 || ^0.4.0-rc.1」，六者都在范围内）。
+
+- 0.4.0-rc.1 是大更新：移除了 workflow / Ralph（\`dsh-tool-workflow\`、\`dsh-workflow-ptc\` 等 8 个包），本版已把三个预设里的 workflow 行与 \`workflowEngine\` 隔离删掉；0.3.0-rc.5 上其余功能不变（这两个工具在 0.4.0 已不存在）。
 
 - **0.2.x 请继续用 1.27.0 发行包**。1.27.1 把预设里的工具行改成 0.3.0 的名字
   （「dsh-tool-office」→「dsh-tool-document」、「dsh-tool-executor-ptc」→「dsh-tool-registry-ptc」），
@@ -76,7 +78,7 @@ profile 的 \`package.json\` 开头带了 UTF-8 BOM 时会这样。**双击 \`�
 - 插件记录写入做了两代兼容（先 「dsh-session-store」，再退回 「dsh-session」），所以判定行与审批卡
   在两代宿主上都能写；这条不需要你选。
 
-升级宿主后自查：双击根目录「检查兼容性.cmd」，看到「检查 35 项，失败 0 项」即表示所有契约都在；
+升级宿主后自查：双击根目录「检查兼容性.cmd」，看到「检查 36 项，失败 0 项」即表示所有契约都在；
 任何 ❌ 会列出具体是哪一项（槽位、注册表、路由、会话读写、包名、peer 声明），按名字定位。
 
 ## 装好之后应看到
@@ -133,7 +135,7 @@ node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/re
 
 | 现象 | 处理 |
 |---|---|
-| 升级宿主后插件「版本不兼容·未运行」 | 双击根目录「检查兼容性.cmd」：宿主版本超出「engines.dsh」范围时，插件会被判不兼容。本包已声明「^0.3.0-rc.1」 |
+| 升级宿主后插件「版本不兼容·未运行」 | 双击根目录「检查兼容性.cmd」：宿主版本超出「engines.dsh」范围时，插件会被判不兼容。本包已声明「^0.3.0-rc.1 || ^0.4.0-rc.1」 |
 | 双击安装脚本闪退 | 右键 → 以 PowerShell 运行 \`install.ps1\`，或先在 cmd 里执行看报错 |
 | 提示找不到 profile | 先启动一次 DSH，让 \`profiles\\*\\package.json\` 生成 |
 | 输入栏没有两个拉杆 / 没有第四个页签 | 宿主没重启；或当前会话不是那三个模式 |
@@ -149,6 +151,14 @@ node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/re
 const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${repairVersion}）
 
 ## dsh-kit ${version}
+
+**1.31.0：0.4.0-rc.1 大更新适配 + 36 项体检**
+- 0.4.0-rc.1 兼容：\`@deepseek-ai\` 394 包（+11 新增 / −8 移除），\`dsh-tool-workflow\`、\`dsh-workflow-ptc\`、\`dsh-workflow\`、\`dsh-tool-ralph\`、\`dsh-experimental-ralph-bundle\`、\`dsh-client-ui-workflow-run\`、\`dsh-agent-tool-presentation\`、\`dsh-tool-exec-host\` 被删；三个预设里已启用（或禁用）的 workflow 行与 workflowEngine 隔离块已删；\`dsh-tool-exec-host\`→\`dsh-exec-host-policy\` 等改名不涉及本套件；
+- \`engines.dsh\` 改为 「^0.3.0-rc.1 || ^0.4.0-rc.1」（dsh-repair 0.4.6 同步）；不改这行 0.4.0 会把整套判为「版本不兼容·未运行」；
+- 0.4.0 升级指南逐项核对：本套件不碰 ctx.agentLoop.create / ctx.agents、timer、forge 域、scroll marks、workspace-files RPC、ptc runtime 集中化、\`/client/directories\`、agent/request-error、outputSchema；\`workspaceRegistry.attachSession/detachSession\`、\`defineTool\`、\`createUserMessage\`、\`appendPluginRecord\`、\`useProjection('agentPreset')\` 与四个槽位在 0.4.0 都在；\`dsh-client-ui-slots\` 哈希未变；
+- \`check-host-compat.mjs\`：新增「engines.dsh 接受当前宿主版本」检查（用宿主自带 semver，includePrerelease）→ 35 项变 36 项；修发布根目录跑检查器时 kitRoot 解析错位（以前在发行包根目录跑会误报 2 项），按 \`dsh-kit/\` 子目录定位；
+- 实测：已装 0.3.0-rc.5 与解包 0.4.0-rc.1 均「检查 36 项，失败 0 项」；258 项单测通过；
+- 同包新增 A/B 分区：A = 0.3.0-rc.5 原版、B = 0.4.0-rc.1；切回 A 时恢复更新前的 profile / storages 快照（0.4.0 会把 workspace 存储升 v3，旧版会拒绝改写后的文件）。
 
 **rc.4 兼容确认（1.29.3）**
 - 解包 0.3.0-rc.4 安装包核对：391 个包无增删、23208 个文件无增删；381 个包版本号 bump；套件契约 35/35 通过，无需改代码；

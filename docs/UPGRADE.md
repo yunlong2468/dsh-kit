@@ -176,3 +176,13 @@ dsh-kit\tools\检查兼容性.cmd
 - upgrade-guide 无新增 v0.3.0-rc.4 条目（未变）。
 - main.js 相对 rc.4 只改 desktopClientVersion → 随机端口 bad port 启动崩溃仍在。
 - 检查器：rc.4（已装）与 rc.5（解包）均 35/35，无需改代码；发行包 dsh-suite-1.30.0-0.3.0-rc.5.zip 仅更新文档/变更记录。
+
+## 10. 0.4.0-rc.1 大更新检查（2026-12-27）
+
+宿主从 0.3.0-rc.5 跳到 0.4.0-rc.1（`deepseek-harness-0.4.0-rc.1-win-x64.exe`，已下载待装）。
+
+- `@deepseek-ai` 包 391 → 394：新增 11 个（dsh-auxiliary-model、dsh-client-commands、dsh-client-input-trigger、dsh-client-ui-code-viewer、dsh-client-ui-worktree、dsh-exec-host-policy、dsh-progress-updates、dsh-session-environment、dsh-session-search、dsh-session-search-sqlite、dsh-util-text-detection）；移除 8 个（dsh-agent-tool-presentation、dsh-client-ui-workflow-run、dsh-experimental-ralph-bundle、dsh-tool-exec-host、dsh-tool-ralph、dsh-tool-workflow、dsh-workflow、dsh-workflow-ptc）。
+- 升级指南（0.3.0-rc.3 ~ 0.4.0-alpha.3）逐条对照：workflow/Ralph 移除；tool-exec-host 改名；agent/request-finish；compaction-basic 参数；timer 服务键 std:timer；ctx.agents；scroll marks；workspace 存储 v3 / schedule v3（旧版拒绝改写后的文件）；auxiliary-model；transcript 不再继承两块宽度变量；session/searchStream；等等。本套件不引用其中被改的 API；`workspaceRegistry.attachSession/detachSession`、`defineTool`、`createUserMessage`、`appendPluginRecord`、`useProjection('agentPreset')`、四个槽位、`data-conversation-session` 在 0.4.0 仍在；dsh-client-ui-slots 哈希未变。
+- 检查结果：初检 35 项中 1 项失败 —— 三个预设还引用 `@deepseek-ai/dsh-tool-workflow` / `dsh-workflow-ptc`（0.4.0 已删）。修：三个预设里 workflow 行（2 个已启用、1 个已禁用）与 workflowEngine 隔离块全删。另发现 `engines.dsh` 仍为 `^0.3.0-rc.1`，0.4.0 会判整套「版本不兼容·未运行」→ 改 `^0.3.0-rc.1 || ^0.4.0-rc.1`（dsh-repair 同步 0.4.6）。检查器加「engines.dsh 接受当前宿主版本」→ 36 项，并修了发行包根目录 kitRoot 找不到的问题。
+- 修后结果：已装 rc.5 与解包 0.4.0-rc.1 均「检查 36 项，失败 0 项」；258 项单测通过。
+- 注意（升级 / 回滚会碰到的数据）：0.4.0 首次启动会把 `~/.dsh/storages/workspace.json` 从 v2 重写成 v3，0.3.0 会拒绝读 v3 → A/B 切回 A 时必须恢复更新前的 storages 快照（A/B 脚本已做）。upgrade-guide 未新增 v0.3.0-rc.5 / 0.4.0-rc.* 的独立条目。

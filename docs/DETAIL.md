@@ -605,3 +605,12 @@ debug.log 时间线（2026-12-17 13:10，切到 e38a3b1d 会话）：
 - 新增测试 seam：exports.setTestHooks / useGuardedPreset / GUARDED_PRESETS / ASK_POLICY_RETRY_DELAYS。
 
 测试：新增 test/switch-latency.test.mjs 6 项（投影分类；审批开关首帧出现 <100ms 且后台确认后更新；伪装同理；非守护投影不显示不请求；意图识别页签首帧同步注册不请求；无投影回退路径）。全套 258 项通过。
+
+
+## 十六、1.31.0：0.4.0-rc.1 大更新适配
+
+- 0.4.0-rc.1 删除了 workflow/Ralph 8 个包；三个预设里的 workflow-ptc / tool-workflow 行（`tool-exec-host` 时代起曾在两个预设启用、一个预设 disabled）与 `workflowEngine` isolate 块全部移除。0.4.0 的 shipped preset 已把 delegation 组拍平并新增 `progress-updates` 行；本套件保留 cordis:group + 子行结构（cordis-plugin-group 在 0.4.0 仍在，compaction 组同形）——仅删已不存在的两行，不引入仅 0.4.0 才有的 progress-updates，保持双版本可用。
+- `engines.dsh`：`^0.3.0-rc.1` → `^0.3.0-rc.1 || ^0.4.0-rc.1`；peerDependencies 里的 dsh-* 同步放宽。宿主 `evaluatePluginCompatibility` 会用 `semver.satisfies(host, range, {includePrerelease:true})`，有 engines.dsh 时 peer 被忽略；范围不覆盖 0.4.0 时整个 bundle 被判「版本不兼容·未运行」。
+- 检查器新增第 36 项「engines.dsh 接受当前宿主版本」（读宿主自带 semver，同时看 dsh-repair）；修发布根副本 kitRoot 错位（以前在发行包根目录执行会误报 2 项）。35 → 36 项。
+- 数据：0.4.0 workspace 存储 v2 → v3，旧版拒绝读改写后的文件 → 切回 A 的脚本要恢复 storages 快照。
+- 双版本实测：0.3.0-rc.5、0.4.0-rc.1 解包目录均 36/36。
