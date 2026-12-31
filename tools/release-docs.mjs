@@ -14,7 +14,7 @@ import { join, relative, resolve } from 'node:path';
 const target = resolve(process.argv[2] ?? '');
 if (target === '') throw new Error('usage: node tools/release-docs.mjs <release folder> [host versions]');
 /** Host generations this package is declared for, shown in the title and a section. */
-const hostVersions = process.argv[3] ?? '0.2.3-alpha.2 / 0.3.0-rc.1';
+const hostVersions = process.argv[3] ?? '0.4.0-rc.2';
 const version = JSON.parse(readFileSync(join(target, 'dsh-kit/package.json'), 'utf8')).version;
 const repairVersion = JSON.parse(readFileSync(join(target, 'dsh-repair/package.json'), 'utf8')).version;
 
@@ -68,15 +68,11 @@ profile 的 \`package.json\` 开头带了 UTF-8 BOM 时会这样。**双击 \`�
 
 ## 宿主兼容（重要）
 
-本包面向 **0.3.0-rc.1 ~ rc.5 / 0.4.0-rc.1**（「engines.dsh」= 「^0.3.0-rc.1 || ^0.4.0-rc.1」，六者都在范围内）。
+本包只面向 **0.4.0-rc.2**（当前宿主版本；「engines.dsh」= 「^0.4.0-rc.2」）。
 
-- 0.4.0-rc.1 是大更新：移除了 workflow / Ralph（\`dsh-tool-workflow\`、\`dsh-workflow-ptc\` 等 8 个包），本版已把三个预设里的 workflow 行与 \`workflowEngine\` 隔离删掉；0.3.0-rc.5 上其余功能不变（这两个工具在 0.4.0 已不存在）。
-
-- **0.2.x 请继续用 1.27.0 发行包**。1.27.1 把预设里的工具行改成 0.3.0 的名字
-  （「dsh-tool-office」→「dsh-tool-document」、「dsh-tool-executor-ptc」→「dsh-tool-registry-ptc」），
-  在 0.2.x 上这两行解析不到包，预设会缺工具。
-- 插件记录写入做了两代兼容（先 「dsh-session-store」，再退回 「dsh-session」），所以判定行与审批卡
-  在两代宿主上都能写；这条不需要你选。
+- 自 1.32.0 起只兼容当时的当前宿主版本，不再维护旧版本（0.3.0-rc.x、0.4.0-rc.1 等都不在支持范围内，会被宿主判「版本不兼容·未运行」）。
+- 0.4.0-rc.2 的官方升级指南只有一条 POSIX 新文本文件权限 0644（Windows 不适用）；套件依赖的契约都在：解包 rc.2 上检查 36 项，失败 0 项。
+- 宿主再升级时，套件要跟着更新并重新声明 engines.dsh。
 
 升级宿主后自查：双击根目录「检查兼容性.cmd」，看到「检查 36 项，失败 0 项」即表示所有契约都在；
 任何 ❌ 会列出具体是哪一项（槽位、注册表、路由、会话读写、包名、peer 声明），按名字定位。
@@ -135,7 +131,7 @@ node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/re
 
 | 现象 | 处理 |
 |---|---|
-| 升级宿主后插件「版本不兼容·未运行」 | 双击根目录「检查兼容性.cmd」：宿主版本超出「engines.dsh」范围时，插件会被判不兼容。本包已声明「^0.3.0-rc.1 || ^0.4.0-rc.1」 |
+| 升级宿主后插件「版本不兼容·未运行」 | 双击根目录「检查兼容性.cmd」：宿主版本超出「engines.dsh」范围时，插件会被判不兼容。本包已声明「^0.4.0-rc.2」 |
 | 双击安装脚本闪退 | 右键 → 以 PowerShell 运行 \`install.ps1\`，或先在 cmd 里执行看报错 |
 | 提示找不到 profile | 先启动一次 DSH，让 \`profiles\\*\\package.json\` 生成 |
 | 输入栏没有两个拉杆 / 没有第四个页签 | 宿主没重启；或当前会话不是那三个模式 |
@@ -151,6 +147,11 @@ node <dsh-kit 目录>/tools/intent-report.mjs --url http://127.0.0.1:<端口>/re
 const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${repairVersion}）
 
 ## dsh-kit ${version}
+
+**1.32.0：只兼容 DSH 0.4.0-rc.2（不再维护旧版本）**
+- 按 2026-12-31 的约定：套件更新只兼容当时的当前宿主版本。engines.dsh 与 dsh-* peers 从跨版本并集收紧为 ^0.4.0-rc.2；dsh-repair 0.4.7 同步。旧宿主（0.3.0-rc.x、0.4.0-rc.1）不在支持范围，会被宿主按「版本不兼容·未运行」拒绝——预期。
+- 0.4.0-rc.2：@deepseek-ai 394 包无增删、384 个版本 bump；官方升级指南只有一条 POSIX 新文本文件 0644（Windows 不适用），没有涉及本套件的迁移项。
+- 在解包的 0.4.0-rc.2 上跑 36 项兼容检查：36/36 通过；263 项单测全过。rc.1 → rc.2 无需改适配代码，本轮只收窄声明与文档。
 
 **1.31.1：消息编辑带附件后不显示；两条已编辑消息的旧轮次闪烁**
 - 消息编辑：版本数据现在带上每个版本自己的 content blocks（不再只有文字）。带文件/图片的编辑版本会显示它自己的缩略图/文件图标；翻回旧版也显示旧版自己的附件。再次编辑时预填的附件列表取自当前显示的版本，加过文件后再编辑不会丢。

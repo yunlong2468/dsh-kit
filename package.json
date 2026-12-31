@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-kit",
-  "version": "1.31.1",
+  "version": "1.32.0",
   "private": true,
   "description": "严格指令模式套件：消息编辑、提示词编辑、意图识别（含工作步骤状态行）、伪装（去 harness 身份），以及严格指令 / 无限制两个模式",
   "type": "module",
@@ -68,14 +68,14 @@
   },
   "license": "MIT",
   "engines": {
-    "dsh": "^0.3.0-rc.1 || ^0.4.0-rc.1"
+    "dsh": "^0.4.0-rc.2"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.2.0",
-    "@deepseek-ai/dsh-llm": "^0.3.0-rc.1 || ^0.4.0-rc.1",
-    "@deepseek-ai/dsh-session": "^0.3.0-rc.1 || ^0.4.0-rc.1",
-    "@deepseek-ai/dsh-session-store": "^0.3.0-rc.1 || ^0.4.0-rc.1",
-    "@deepseek-ai/dsh-tools": "^0.3.0-rc.1 || ^0.4.0-rc.1"
+    "@deepseek-ai/dsh-llm": "^0.4.0-rc.2",
+    "@deepseek-ai/dsh-session": "^0.4.0-rc.2",
+    "@deepseek-ai/dsh-session-store": "^0.4.0-rc.2",
+    "@deepseek-ai/dsh-tools": "^0.4.0-rc.2"
   },
   "dsh": {
     "bundle": {

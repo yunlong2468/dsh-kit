@@ -628,3 +628,11 @@ debug.log 时间线（2026-12-17 13:10，切到 e38a3b1d 会话）：
 - 修：applyVisibility 不管谁调用，取 scope 内所有 .dsh-me-pager 的 title(seq) 的 hiddenFor 并集；anchor 的判定改为 DOM 上 seat 是否含 .dsh-me-pager（不再只认调用者的 anchorNode）。seatSignature 只按 seat 的 turn/anchor/hidden 三元组算，去掉了 anchorSeq 前缀，各调用者结果一致。
 - 另：宿主动画/重渲染可能重建 seat 或重置 inline style。signature 相等时再校验每个 seat 的 style.display 是否符合 hidden；不符就补写并绕过 300ms 节流（drift 修复）。
 - 测试：test/message-edit-versions.test.mjs 5 项（file/image 版本附件、旧版自身附件、二次编辑预填、双 anchor 并集、DOM 重置自愈）。
+
+
+## 十八、1.32.0：只兼容 DSH 0.4.0-rc.2
+
+- 约定：自 1.32.0 起只兼容当时的当前宿主版本，旧版本不再维护。
+- dsh-kit package.json：version 1.32.0；engines.dsh = ^0.4.0-rc.2；dsh-llm / dsh-session / dsh-session-store / dsh-tools peers = ^0.4.0-rc.2。dsh-repair：0.4.7，engines.dsh = ^0.4.0-rc.2。
+- 0.4.0-rc.2 解包核对：@deepseek-ai 394 包无增删，384 个版本 bump；官方升级指南 v0.4.0-rc.2 只有 POSIX 新建文本文件 0644（Windows 不适用）；没有新的迁移项。
+- 检查：解包 0.4.0-rc.2 上 36 项兼容检查 36/36；263 项单测通过。rc.1 → rc.2 无需改适配代码（只改声明/文档）。
