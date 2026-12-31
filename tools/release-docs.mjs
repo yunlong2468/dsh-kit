@@ -152,6 +152,12 @@ const changelog = `# 变更记录（1.18.0 → ${version} / 修复 0.3.0 → ${r
 
 ## dsh-kit ${version}
 
+**1.31.1：消息编辑带附件后不显示；两条已编辑消息的旧轮次闪烁**
+- 消息编辑：版本数据现在带上每个版本自己的 content blocks（不再只有文字）。带文件/图片的编辑版本会显示它自己的缩略图/文件图标；翻回旧版也显示旧版自己的附件。再次编辑时预填的附件列表取自当前显示的版本，加过文件后再编辑不会丢。
+- 旧轮次可见性：同一会话有多个已编辑消息（多个分页器）时，applyVisibility 取所有分页 anchor 的 hidden 集合并集，且只把含分页器的 seat 当 anchor——以前每条已编辑行各按自己的 hidden 集合把其余 turn 重新设为显示，两条消息互相拆台，旧轮的「已停止 / 已注入上下文」不断闪回。
+- 宿主重渲染若重置了 seat 的 inline display，同签名下补一次并跳过 300ms 节流。
+- 新增 test/message-edit-versions.test.mjs 5 项；总测试 263 项全过。
+
 **1.31.0：0.4.0-rc.1 大更新适配 + 36 项体检**
 - 0.4.0-rc.1 兼容：\`@deepseek-ai\` 394 包（+11 新增 / −8 移除），\`dsh-tool-workflow\`、\`dsh-workflow-ptc\`、\`dsh-workflow\`、\`dsh-tool-ralph\`、\`dsh-experimental-ralph-bundle\`、\`dsh-client-ui-workflow-run\`、\`dsh-agent-tool-presentation\`、\`dsh-tool-exec-host\` 被删；三个预设里已启用（或禁用）的 workflow 行与 workflowEngine 隔离块已删；\`dsh-tool-exec-host\`→\`dsh-exec-host-policy\` 等改名不涉及本套件；
 - \`engines.dsh\` 改为 「^0.3.0-rc.1 || ^0.4.0-rc.1」（dsh-repair 0.4.6 同步）；不改这行 0.4.0 会把整套判为「版本不兼容·未运行」；

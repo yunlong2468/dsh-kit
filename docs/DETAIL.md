@@ -614,3 +614,17 @@ debug.log 时间线（2026-12-17 13:10，切到 e38a3b1d 会话）：
 - 检查器新增第 36 项「engines.dsh 接受当前宿主版本」（读宿主自带 semver，同时看 dsh-repair）；修发布根副本 kitRoot 错位（以前在发行包根目录执行会误报 2 项）。35 → 36 项。
 - 数据：0.4.0 workspace 存储 v2 → v3，旧版拒绝读改写后的文件 → 切回 A 的脚本要恢复 storages 快照。
 - 双版本实测：0.3.0-rc.5、0.4.0-rc.1 解包目录均 36/36。
+
+## 十七、1.31.1：消息编辑附件显示 + 多版本旧轮次闪烁
+
+### bug1：编辑后新加的附件不显示
+- 症状：原消息没有附件 → 编辑时加上文件/图片 → 保存后消息正文是新的，但没有缩略图/文件卡。
+- 根因：UserMessageNodeView 的正文文字来自 versions[versionIndex].text（替换事件的文本），附件行却来自 contentParts(node)——node 是 anchor（原消息，content 里没有附件）。versionsFor() 只带 text，不带 content blocks。
+- 修：versionsFor() 每个版本带自己的 content；渲染时 shownVersion = versions[versionIndex]，parts = contentParts(shownVersion)；startEdit 预填的 editBlocks 也来自 shownVersion 的 content（否则再次编辑保存会把上次加的附件丢掉）。
+
+### bug2：两条已编辑消息的旧 turn 频繁闪现
+- 症状：Word 文档会话里 17:22 的编辑（anchor 1292，edit 1297）与 22:19 的编辑（anchor 2690，edit 2695）各有一个分页器。22:19 后旧 turn 19 的「已停止 / 已注入上下文」一会有一会没有地闪。
+- 根因：applyVisibility(target) 按调用者自己的 anchor 只算自己的 hidden 集合，最后一律把不在本集合的 seat 设回 display 空串。两条已编辑行各自在 useEffect 里调用 → 1292 的行把 turn 19 的隐藏解除，2690 的行又去解除 turn 9 的隐藏；publish() 的无 target 调用才取并集。再加 signature 的前缀是 anchorSeq，互相不命中缓存，每次都写 DOM。
+- 修：applyVisibility 不管谁调用，取 scope 内所有 .dsh-me-pager 的 title(seq) 的 hiddenFor 并集；anchor 的判定改为 DOM 上 seat 是否含 .dsh-me-pager（不再只认调用者的 anchorNode）。seatSignature 只按 seat 的 turn/anchor/hidden 三元组算，去掉了 anchorSeq 前缀，各调用者结果一致。
+- 另：宿主动画/重渲染可能重建 seat 或重置 inline style。signature 相等时再校验每个 seat 的 style.display 是否符合 hidden；不符就补写并绕过 300ms 节流（drift 修复）。
+- 测试：test/message-edit-versions.test.mjs 5 项（file/image 版本附件、旧版自身附件、二次编辑预填、双 anchor 并集、DOM 重置自愈）。

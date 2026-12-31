@@ -15,3 +15,4 @@ import "./intent-panel.test.mjs";
 import "./plugin-wiring.test.mjs";
 import "./cua-presets.test.mjs";
 import "./switch-latency.test.mjs";
+import "./message-edit-versions.test.mjs";
